@@ -1,0 +1,57 @@
+# A Windows test build of this fork, for trying a change out: push the change to the branch
+# `windows-test`, then take the portable zip from the run's page under Actions. Not a release: the
+# build is unsigned and is deleted after 3 days. The packaging is the release's own script, as in
+# test-build.yml, which runs on the main project's machines only.
+name: Windows test build (fork)
+
+on:
+  push:
+    branches: [windows-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-windows-build
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # GitHub's free machine has 16 GB, and single crates need several of them.
+  CARGO_BUILD_JOBS: 3
+
+jobs:
+  windows:
+    name: Windows portable
+    if: github.repository_owner != 'tangency-labs'
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: fork-windows-build
+      # `-test+<commit>` marks a development build: the app then never offers an update over it.
+      - name: Name the build
+        shell: bash
+        run: |
+          base="$(awk '/^\[/ { p = ($0 == "[workspace.package]"); next } p && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)"
+          case "$base" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Could not read the version from Cargo.toml"; exit 1 ;; esac
+          echo "SOLIDCRAFT_VERSION=${base%%-*}-test+${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
+      - name: Build and package (portable zip)
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64 -PortableOnly
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: steel-beam-windows-test
+          path: dist/release/*-portable.zip
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
