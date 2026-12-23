@@ -411,7 +411,9 @@ impl Document {
                 None
             } else {
                 // A steel beam shows its class where another body shows its material.
-                creators.class_look(name).or_else(|| self.resolved_body_material_with(name, creators).and_then(|material| self.material_look(material)))
+                creators
+                    .class_look(name)
+                    .or_else(|| self.resolved_body_material_with(name, creators).and_then(|material| self.material_look(material)))
             },
         }
     }

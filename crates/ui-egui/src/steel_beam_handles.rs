@@ -19,7 +19,7 @@ use crate::viewport::{Hit, Proj};
 /// A point's radius, in screen points.
 const RADIUS: f32 = 6.0;
 /// How near the pointer another beam's point is snapped to, in screen points.
-const SNAP: f32 = 10.0;
+const SNAP: f64 = 10.0;
 /// The view looks along the ground when the sine of its slope is under this.
 const FLAT_VIEW: f64 = 0.17;
 /// The most selected beams whose points are shown.
@@ -68,19 +68,17 @@ fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
 
 /// Another beam's point under the pointer, or a corner or sketch point; not one of beam `own`.
 fn snapped(app: &SolveApp, proj: &Proj, pos: Pos2, own: Option<u64>) -> Option<Vec3> {
-    let mut best: Option<(f32, Vec3)> = None;
+    let screen = |p: Pos2| [f64::from(p.x), f64::from(p.y)];
+    let mut points: Vec<([f64; 2], Vec3)> = Vec::new();
     for f in app.session.doc.features.iter().filter(|f| Some(f.id) != own && matches!(f.kind, FeatureKind::SteelBeam { .. })) {
         let Some(beam) = saved(app, f.id) else { continue };
         for at in [0, 1].into_iter().filter_map(|end| beam.point(app, end)) {
-            if let Some(d) = proj.to_screen(at).map(|s| s.distance(pos)).filter(|d| *d <= SNAP)
-                && best.is_none_or(|(b, _)| d < b)
-            {
-                best = Some((d, at));
-            }
+            points.extend(proj.to_screen(at).map(|s| (screen(s), at)));
         }
     }
-    if let Some((_, at)) = best {
-        return Some(at);
+    let near = cad_geom::dimension::nearest_within(points.iter().map(|(s, _)| *s), screen(pos), SNAP);
+    if let Some((_, at)) = near.and_then(|i| points.get(i)) {
+        return Some(*at);
     }
     crate::viewport::pick_all(app, proj, pos).into_iter().find_map(|hit| match hit {
         Hit::Vertex { body, point } if !body.is_empty() && own.is_none_or(|id| crate::context_menu::body_feature(app, &body) != Some(id)) => {
