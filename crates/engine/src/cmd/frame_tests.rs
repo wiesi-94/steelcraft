@@ -13359,3 +13359,115 @@ fn end_plate_mating_hostile_params_never_panic() {
         assert_eq!(s.doc.to_json(), before, "{p} changed the design");
     }
 }
+
+/// A steel beam from the origin 2 m along X, with `more` over it.
+fn steel_beam(s: &mut Session, more: Value) -> Value {
+    let mut p = json!({"start": [0, 0, 0], "end": [2000, 0, 0], "profile": {"size": "IPE 200"}});
+    p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    run(s, "frame.beam", p)
+}
+
+/// An IPE 200's area: two flanges 100 x 8.5, a web 5.6 thick and four root fillets of radius 12.
+const IPE_200: f64 = 2.0 * 100.0 * 8.5 + (200.0 - 17.0) * 5.6 + (4.0 - PI) * 144.0;
+
+#[test]
+fn a_steel_beam_hangs_below_its_line_and_is_as_heavy_as_its_section() {
+    let mut s = Session::default();
+    steel_beam(&mut s, json!({}));
+    let b = bodies(&mut s).pop().unwrap();
+    assert_eq!(b.0, "BEAM");
+    assert!(near3(b.2, [0., -50., -200.]) && near3(b.3, [2000., 50., 0.]), "{b:?}");
+    assert!(rel(b.1, IPE_200 * 2000.0) < MEASURED, "{b:?}");
+    // The next beam of the same name is told apart by its body's number.
+    steel_beam(&mut s, json!({}));
+    assert_eq!(bodies(&mut s).into_iter().map(|b| b.0).collect::<Vec<_>>(), ["BEAM", "BEAM (2)"]);
+}
+
+#[test]
+fn a_steel_beams_position_moves_its_section_about_the_line() {
+    // Seen along +X, left is +Y and up is +Z. The section is 100 wide and 200 high.
+    for (more, lo, hi) in [
+        (json!({"plane": "left", "depth": "front"}), [0., 0., 0.], [2000., 100., 200.]),
+        (json!({"plane": "right", "plane_offset": 10}), [0., -110., -200.], [2000., -10., 0.]),
+        (json!({"plane_offset": 10, "depth": "middle", "depth_offset": 5}), [0., -40., -95.], [2000., 60., 105.]),
+        (json!({"depth_offset": "20 mm"}), [0., -50., -220.], [2000., 50., -20.]),
+        // A quarter turn lays the web flat: 200 wide and 100 high, still under the line.
+        (json!({"rotation": "front"}), [0., -100., -100.], [2000., 100., 0.]),
+        (json!({"rotation": "back"}), [0., -100., -100.], [2000., 100., 0.]),
+        (json!({"rotation": "top", "rotation_angle": "90 deg"}), [0., -100., -100.], [2000., 100., 0.]),
+        (json!({"rotation": "below"}), [0., -50., -200.], [2000., 50., 0.]),
+        // Both ends moved alike: longer at both, shifted left and up.
+        (json!({"start_offset": [-100, 10, 20], "end_offset": [50, 10, 20]}), [-100., -40., -180.], [2050., 60., 20.]),
+    ] {
+        let mut s = Session::default();
+        steel_beam(&mut s, more.clone());
+        let b = bodies(&mut s).pop().unwrap();
+        assert!(near3(b.2, lo) && near3(b.3, hi), "{more}: {b:?}");
+    }
+}
+
+#[test]
+fn a_steel_beam_can_stand_and_its_open_side_turns_with_it() {
+    let mut s = Session::default();
+    steel_beam(&mut s, json!({"end": [0, 0, 3000], "depth": "middle", "profile": {"size": "HEB 200"}}));
+    let b = bodies(&mut s).pop().unwrap();
+    assert!(near3(b.2, [-100., -100., 0.]) && near3(b.3, [100., 100., 3000.]), "{b:?}");
+}
+
+#[test]
+fn a_steel_beam_has_its_grades_density_and_its_classs_colour() {
+    let mut s = Session::default();
+    let id = steel_beam(&mut s, json!({"material": "s355j2", "class": 9}))["feature"].as_u64().unwrap();
+    assert_eq!(s.doc.body_material("BEAM"), "S355J2");
+    assert!(rel(s.doc.density("BEAM"), 7.85) < 1e-12);
+    assert_eq!(s.doc.body_look("BEAM", id).unwrap().color, [192, 41, 141]);
+    // A copy is of the same grade and class.
+    run(&mut s, "solid.mirror", json!({"bodies": ["BEAM"], "plane": "XZ"}));
+    let copy = bodies(&mut s).into_iter().map(|b| b.0).find(|n| n != "BEAM").unwrap();
+    assert_eq!(s.doc.body_material(&copy), "S355J2");
+    assert_eq!(s.doc.body_look(&copy, 0).unwrap().color, [192, 41, 141]);
+    // A look given to the body itself wins over its class.
+    run(&mut s, "appearance.assign", json!({"bodies": ["BEAM"], "color": [1, 2, 3]}));
+    assert_eq!(s.doc.body_look("BEAM", id).unwrap().color, [1, 2, 3]);
+}
+
+#[test]
+fn an_edited_steel_beam_keeps_what_was_set_and_is_read_back_from_its_file() {
+    let mut s = Session::default();
+    let id = steel_beam(&mut s, json!({"beam_name": "RIEGEL", "finish": "verzinkt", "part_prefix": "T", "part_start": 100, "assembly_prefix": "BG"}))
+        ["feature"]
+        .as_u64()
+        .unwrap();
+    let params = json!({"start": [0, 0, 0], "end": [0, 1500, 0], "profile": {"size": "UPN 200"}, "beam_name": "RIEGEL"});
+    run(&mut s, "timeline.redefine", json!({"feature": id, "command": "frame.beam", "params": params}));
+    let b = bodies(&mut s).pop().unwrap();
+    assert_eq!(b.0, "RIEGEL");
+    assert!(near3(b.2, [-37.5, 0., -200.]) && near3(b.3, [37.5, 1500., 0.]), "{b:?}");
+    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json().unwrap()).unwrap();
+    assert_eq!(doc.feature(id).unwrap().kind, s.doc.feature(id).unwrap().kind);
+}
+
+#[test]
+fn steel_beams_that_cannot_be_built_are_refused_and_change_nothing() {
+    let mut s = Session::default();
+    let before = s.doc.to_json().unwrap();
+    for more in [
+        json!({"end": [0, 0, 0]}),
+        json!({"end": ["1e400", 0, 0]}),
+        json!({"class": 15}),
+        json!({"class": -1}),
+        json!({"material": "Unobtainium"}),
+        json!({"profile": {"size": "IPE 201"}}),
+        json!({"beam_name": " "}),
+        json!({"beam_name": "a\nb"}),
+        json!({"finish": "x".repeat(200)}),
+        json!({"start_offset": [1500, 0, 0], "end_offset": [-600, 0, 0]}),
+        json!({"rotation": "sideways"}),
+        json!({"plane_offset": "2 kg"}),
+    ] {
+        let mut p = json!({"start": [0, 0, 0], "end": [2000, 0, 0], "profile": {"size": "IPE 200"}});
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        assert!(s.execute("frame.beam", &p).is_err(), "refuse {more}");
+        assert_eq!(s.doc.to_json().unwrap(), before, "{more} changed the design");
+    }
+}

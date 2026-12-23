@@ -4023,3 +4023,81 @@ fn a_profile_switch_keeps_a_dimension_typed_that_both_profiles_have() {
     let c = apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
     assert_eq!(c[0].1["profile"], json!({"kind": "angle", "width": "60 mm", "height": "50 mm", "thickness": "5 mm"}), "{:?}", c[0].1);
 }
+
+/// Points `end` of the one steel beam of the design.
+fn beam_point(h: &crate::scenario::Harness, end: usize) -> Vec3 {
+    let doc = &h.app.session.doc;
+    let beam = doc.features.iter().find_map(|f| match &f.kind {
+        solidcraft_engine::doc::FeatureKind::SteelBeam { beam } => Some(beam),
+        _ => None,
+    });
+    let beam = beam.expect("a steel beam");
+    doc.eval_point(if end == 0 { &beam.start } else { &beam.end }).unwrap()
+}
+
+/// A steel beam is made by clicking its two points and pressing OK; afterwards either point is
+/// dragged on the selected beam, each drag one undo step.
+#[test]
+fn a_steel_beam_is_placed_by_two_clicks_and_its_points_can_be_dragged() {
+    use crate::scenario::{Harness, handle_at};
+    let mut h = Harness::new();
+    h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
+    h.settle();
+    h.step(&json!({"start": "frame.beam"})).unwrap();
+    h.frames(3);
+    assert!(handle_at("beam:start").is_none(), "nothing is placed yet");
+    h.step(&json!({"click": {"world": [0, 0, 0]}})).unwrap();
+    h.frames(3);
+    assert!(handle_at("beam:start").is_some() && handle_at("beam:end").is_none());
+    h.step(&json!({"click": {"world": [60, 0, 0]}})).unwrap();
+    h.frames(3);
+    // The dialog's own end point follows a drag.
+    h.step(&json!({"drag": [{"handle": "beam:end"}, {"world": [70, 20, 0]}]})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+    h.settle();
+    assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
+    let near = |at: Vec3, x: f64, y: f64| (at.x - x).abs() < 2.0 && (at.y - y).abs() < 2.0 && at.z == 0.0;
+    assert!(near(beam_point(&h, 0), 0.0, 0.0), "{:?}", beam_point(&h, 0));
+    assert!(near(beam_point(&h, 1), 70.0, 20.0), "{:?}", beam_point(&h, 1));
+
+    h.app.session.selection = vec![Sel::Body { name: "BEAM".into() }];
+    h.frames(3);
+    let end = beam_point(&h, 1);
+    h.step(&json!({"drag": [{"handle": "beam:start"}, {"world": [-30, -20, 0]}]})).unwrap();
+    h.settle();
+    assert!(near(beam_point(&h, 0), -30.0, -20.0), "{:?}", beam_point(&h, 0));
+    assert_eq!(beam_point(&h, 1), end, "the other point stays");
+    h.app.run("edit.undo", json!({})).unwrap();
+    h.settle();
+    assert!(near(beam_point(&h, 0), 0.0, 0.0), "one undo takes the drag back: {:?}", beam_point(&h, 0));
+}
+
+/// Edit Feature fills the form from the beam and sends the same beam back.
+#[test]
+fn a_steel_beams_form_gives_back_the_beam_it_was_opened_on() {
+    let params = json!({
+        "start": [100, 0, 50], "end": [100, 0, 3050], "beam_name": "STUETZE", "profile": {"size": "HEA 200"}, "material": "S355J2",
+        "finish": "verzinkt", "class": 7, "part_prefix": "T", "part_start": 100, "assembly_prefix": "ST", "assembly_start": 5,
+        "plane": "left", "plane_offset": 10, "rotation": "back", "rotation_angle": 15, "depth": "front", "depth_offset": -5,
+        "start_offset": [1, 2, 3], "end_offset": [-4, 2, 3]
+    });
+    let mut app = app_with(&[("frame.beam", params)]);
+    let f = app.session.doc.features.last().unwrap().clone();
+    let d = edit_dialog(&app, f.id).expect("a dialog");
+    for (id, p) in apply_commands(&app, &d).unwrap() {
+        app.run(&id, p).unwrap();
+    }
+    let saved = |f: &solidcraft_engine::doc::Feature| {
+        let solidcraft_engine::doc::FeatureKind::SteelBeam { beam } = &f.kind else { panic!("a steel beam") };
+        let mut beam = beam.clone();
+        // The form shows a bare number with its unit.
+        let number = |e: &mut solidcraft_engine::doc::Expr| *e = e.to_string().replace(" mm", "").replace(" deg", "").into();
+        beam.start.iter_mut().chain(&mut beam.end).chain(&mut beam.start_offset).chain(&mut beam.end_offset).for_each(number);
+        [&mut beam.position.plane_offset, &mut beam.position.depth_offset, &mut beam.position.rotation_angle].into_iter().for_each(number);
+        beam
+    };
+    let after = app.session.doc.feature(f.id).unwrap();
+    assert_eq!(saved(after), saved(&f));
+    assert_eq!(after.name, f.name);
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Steel Beam</title>
+  <path d="M57.46 7.77L48.37 13.02" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M57.46 7.77L48.37 13.02" fill="none" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="57.46" cy="7.77" r="3" fill="#236ead"/>
+  <path d="M51.1 32.45L19.27 50.83L19.27 38.23L51.1 19.85Z" fill="#236ead"/>
+  <path d="M51.1 32.45L19.27 50.83L19.27 38.23L51.1 19.85Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51.1 32.45L56.55 35.6L24.73 53.97L19.27 50.83Z" fill="#b9ddf8"/>
+  <path d="M51.1 32.45L56.55 35.6L24.73 53.97L19.27 50.83Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.55 40.85L24.73 59.23L24.73 53.97L56.55 35.6Z" fill="#236ead"/>
+  <path d="M56.55 40.85L24.73 59.23L24.73 53.97L56.55 35.6Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M56.55 23L24.73 41.38L24.73 36.12L56.55 17.75Z" fill="#236ead"/>
+  <path d="M56.55 23L24.73 41.38L24.73 36.12L56.55 17.75Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40.18 8.3L56.55 17.75L24.73 36.12L8.36 26.67Z" fill="#b9ddf8"/>
+  <path d="M40.18 8.3L56.55 17.75L24.73 36.12L8.36 26.67Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8.36 49.77L24.73 59.23L24.73 53.97L19.27 50.83L19.27 38.23L24.73 41.38L24.73 36.12L8.36 26.67L8.36 31.92L13.81 35.07L13.81 47.67L8.36 44.52Z" fill="#328bd3"/>
+  <path d="M8.36 49.77L24.73 59.23L24.73 53.97L19.27 50.83L19.27 38.23L24.73 41.38L24.73 36.12L8.36 26.67L8.36 31.92L13.81 35.07L13.81 47.67L8.36 44.52Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16.54 31.4L6.54 37.17" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16.54 31.4L6.54 37.17" fill="none" stroke="#236ead" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="6.54" cy="37.17" r="3" fill="#236ead"/>
+</svg>

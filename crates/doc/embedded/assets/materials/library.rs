@@ -24,3 +24,23 @@ pub const MATERIALS: &[(&str, f64, Option<([u8; 3], f64)>)] = &[
     ("Oak", 0.75, Some(([190, 146, 92], 1.0))),
     ("Glass", 2.50, Some(([170, 208, 218], 0.25))),
 ];
+
+/// Steel grades by name, built in beside [`MATERIALS`]: name, density (g/cm³) and look. Apart from
+/// that table because a design may hold its own material of a grade's name (a library's curated
+/// grade is copied into the design under it): the design's own then is what the name means.
+pub const STEEL_GRADES: &[(&str, f64, Option<([u8; 3], f64)>)] = &[
+    ("S235JR", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S235J0", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S235J2", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S275JR", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S275J2", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S355JR", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S355J0", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S355J2", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S355K2", 7.85, Some(([158, 164, 172], 1.0))),
+    ("S460N", 7.85, Some(([158, 164, 172], 1.0))),
+    ("1.4301", 7.9, Some(([186, 191, 198], 1.0))),
+    ("1.4307", 7.9, Some(([186, 191, 198], 1.0))),
+    ("1.4404", 8.0, Some(([186, 191, 198], 1.0))),
+    ("1.4571", 8.0, Some(([186, 191, 198], 1.0))),
+];

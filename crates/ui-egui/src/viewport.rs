@@ -228,6 +228,8 @@ pub struct ViewportState {
     pub(crate) refused_ring_drawn: bool,
     /// A drag on the handles of the drawing being placed (Insert SVG / DXF).
     pub(crate) insert_drag: Option<crate::insert_handles::Drag>,
+    /// A steel beam's point being dragged.
+    pub(crate) beam_drag: Option<crate::steel_beam_handles::Drag>,
     /// A drag on the handles of the Transform window's box.
     pub(crate) transform_drag: Option<crate::sketch_transform_ui::Drag>,
     /// The arrow turning the view that is still down (`navigation::step_key_hold`).
@@ -14024,6 +14026,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             } else if crate::browser_canvas::click(app, &proj, p, add, allow_toggle) {
                 // Calibrate Canvas: the click sets Point A or B on the image (#9108); Trace Region: it picks a
                 // region, Ctrl+click one more (#20798).
+            } else if crate::steel_beam_handles::click(app, &proj, p) {
+                // A new steel beam's start or end point.
             } else if app.tool.is_none() && crate::model_gdt::click(app, &proj, p) {
                 // The GD&T tool's place on its plane, or a placed frame or datum opened in it.
             } else if app.tool.is_none() && app.dialog.is_none() && crate::model_notes::click(app, p, resp.double_clicked()) {
@@ -15092,6 +15096,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::parts_library::paint_drop(&painter, at);
     }
     crate::insert_handles::show(app, ui, &proj, (mode.is_some() || primary_nav.is_some()).then_some(resp.id));
+    crate::steel_beam_handles::show(app, ui, &proj, (mode.is_some() || primary_nav.is_some()).then_some(resp.id));
     crate::sketch_transform_ui::refresh(app);
     crate::sketch_modify_ui::refresh_move(app);
     crate::sketch_move_ui::refresh(app);

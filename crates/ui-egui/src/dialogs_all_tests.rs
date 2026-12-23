@@ -2227,6 +2227,7 @@ fn pipe_type_governs_the_command_and_keeps_the_inactive_wall_draft() {
 }
 form_case!(stock, "solid.bounding_solid", ["Margin"]);
 form_case!(frame_plate, "frame.plate", ["Shape", "Width", "Height", "Thickness", "Offset", "Bolt Pattern"]);
+form_case!(steel_beam, "frame.beam", ["Name", "Finish", "Part Prefix", "On Plane Offset", "Rotation Angle", "Start Dx", "End Dz"]);
 form_case!(frame_member, "frame.member", ["All Lines", "Anchor", "Angle", "Mirror", "Name"]);
 #[test]
 fn thread() {

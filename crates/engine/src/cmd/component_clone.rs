@@ -471,8 +471,8 @@ pub(super) fn bring_materials(scratch: &mut Session, source: &Document, assigned
                             return Err(bad(CMD, format!("a design defines at most {} materials", solidcraft_doc::MAX_USER_MATERIALS)));
                         }
                         let mut material = definition.clone();
-                        if scratch.doc.material_name(&material.name).is_some() {
-                            material.name = solidcraft_doc::copy_name(&stem, |name| scratch.doc.material_name(name).is_some());
+                        if scratch.doc.defines_material(&material.name) {
+                            material.name = solidcraft_doc::copy_name(&stem, |name| scratch.doc.defines_material(name));
                         }
                         let name = material.name.clone();
                         scratch.doc_mut().user_materials.push(material);

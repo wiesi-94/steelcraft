@@ -13,7 +13,7 @@ fn built_area(s: &StandardSize) -> f64 {
 #[test]
 fn every_size_builds_with_its_published_area() {
     let all = standard_sizes();
-    for family in Family::ALL {
+    for family in Family::ALL.iter().copied() {
         assert!(all.iter().any(|s| s.family == family), "{family:?} has sizes");
     }
     for s in &all {
@@ -63,10 +63,38 @@ fn sizes_are_found_by_the_names_drawings_use() {
         ("RHS 200x100x6.3", "RHS 200x100x6.3"),
         ("CHS42.4x3.2", "CHS 42.4x3.2"),
         ("CHS 48.3x3.2", "CHS 48.3x3.2"),
+        // One number names a size.
+        ("IPE200", "IPE 200"),
+        ("ipe 200", "IPE 200"),
+        ("HEA 200", "HEA 200"),
+        ("HEB 300", "HEB 300"),
+        ("HEM 100", "HEM 100"),
+        ("UPN 200", "UPN 200"),
+        ("UPE 200", "UPE 200"),
+        ("FL 100x10", "FL 100x10"),
+        ("fla 100×10", "FL 100x10"),
+        ("RD20", "RD 20"),
+        ("RND 20", "RD 20"),
     ] {
         assert_eq!(find(asked).map(|s| s.name), Some(found.to_string()), "{asked}");
     }
-    for asked in ["", "RSC", "203x89", "RSC 203x89x31", "RSC 203", "XYZ 1x1", "RSC 203xx89", "RSC 1e400x89", &"9".repeat(100), "RSC 203x89 y"] {
+    for asked in [
+        "",
+        "RSC",
+        "203x89",
+        "RSC 203x89x31",
+        "RSC 203",
+        "XYZ 1x1",
+        "RSC 203xx89",
+        "HE 200",
+        "IPE 210",
+        "IPE 200x100",
+        "FL 20x20",
+        "RD",
+        "RSC 1e400x89",
+        &"9".repeat(100),
+        "RSC 203x89 y",
+    ] {
         assert!(find(asked).is_none(), "{asked:?} is no size");
     }
 }
@@ -94,4 +122,20 @@ fn sizes_carry_their_dimensions() {
     assert!(!rsa.additional);
     assert!(find("RSA 150x150x18").unwrap().additional);
     assert_eq!(find("CHS 42.4x3.2").unwrap().profile, Profile::RoundTube { diameter: 42.4, wall: 3.2 });
+}
+
+#[test]
+fn european_sizes_carry_their_dimensions() {
+    assert_eq!(find("IPE 500").unwrap().profile, Profile::IBeam { height: 500.0, width: 200.0, web: 10.2, flange: 16.0, root_radius: Some(21.0) });
+    // Named by its nominal size, not its depth.
+    assert_eq!(find("HEA 200").unwrap().profile.size(), (200.0, 190.0));
+    // Up to 300 mm deep the table's thickness is at half the width, above at half the flange's
+    // inside length.
+    for (name, flange, slope, root) in [("UPN 200", 11.5 - 0.08 * 8.5 / 2.0, UPN_FLANGE_SLOPE, 11.5), ("UPN 320", 17.5, UPN_DEEP_FLANGE_SLOPE, 17.5)]
+    {
+        let Profile::Channel { flange: f, flange_slope, root_radius, .. } = find(name).unwrap().profile else { panic!("{name}") };
+        assert_eq!((f, flange_slope, root_radius), (flange, Some(slope), Some(root)), "{name}");
+    }
+    assert_eq!(find("FL 100x10").unwrap().profile, Profile::Bar { width: 10.0, height: 100.0, corner_radius: Some(0.0) });
+    assert_eq!(find("RD 20").unwrap().profile, Profile::RoundBar { diameter: 20.0 });
 }

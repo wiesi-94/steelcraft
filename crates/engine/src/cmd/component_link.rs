@@ -4087,11 +4087,11 @@ fn inherit_material(
         )));
     }
     let mut copy = definition.clone();
-    if doc.material_name(&copy.name).is_some() {
+    if doc.defines_material(&copy.name) {
         let base: String = copy.name.chars().take(64).collect();
         let name = (1..=solidcraft_doc::MAX_USER_MATERIALS + 1)
             .map(|i| format!("{base} (linked {i})"))
-            .find(|name| doc.material_name(name).is_none())
+            .find(|name| !doc.defines_material(name))
             .ok_or_else(|| EngineError::Other("cannot name the linked material".into()))?;
         copy.name = name;
     }

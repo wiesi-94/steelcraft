@@ -822,7 +822,7 @@ fn user_defined_material_is_edited_renamed_and_deleted() {
     assert_eq!(created["appearance"]["color"], "#1c1c1c", "{created}");
     let list = run(&mut s, "material.list", json!({}));
     let materials = list["materials"].as_array().unwrap();
-    assert_eq!(materials.len(), solidcraft_doc::MATERIALS.len() + 1);
+    assert_eq!(materials.len(), solidcraft_doc::MATERIALS.len() + solidcraft_doc::STEEL_GRADES.len() + 1);
     let rubber = materials.last().unwrap();
     assert_eq!((rubber["name"].as_str(), rubber["user"].as_bool()), (Some("Rubber"), Some(true)));
 

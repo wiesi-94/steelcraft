@@ -2847,6 +2847,11 @@ pub enum FeatureKind {
         #[walk(angle = "Rotation")]
         angle: Expr,
     },
+    /// A steel beam between two points of its own, with its section, grade, class, numbering
+    /// and position ([`crate::steel_beam`]).
+    SteelBeam {
+        beam: Box<crate::steel_beam::Beam>,
+    },
     /// Raise or sink profiles on a planar face, or wrap them on a selected cylindrical wall.
     Emboss {
         sketch: SketchId,
@@ -6237,7 +6242,7 @@ fn read_box_turn<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<
 
 /// Stored as `[x, y, z]`: plain numbers as numbers (as points were before they took
 /// expressions, so such designs read and write the same), anything else as a string.
-mod point_expr {
+pub(crate) mod point_expr {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Serialize, Deserialize)]
@@ -6402,6 +6407,7 @@ impl FeatureKind {
             FeatureKind::FrameTrim { .. } => "FrameTrimFeature",
             FeatureKind::FrameCope { .. } => "FrameCopeFeature",
             FeatureKind::FramePlate { .. } => "FramePlateFeature",
+            FeatureKind::SteelBeam { .. } => "SteelBeamFeature",
             FeatureKind::Emboss { .. } => "EmbossFeature",
             FeatureKind::Boss { .. } => "BossFeature",
             FeatureKind::Lip { groove: false, .. } => "LipFeature",
@@ -6521,6 +6527,7 @@ impl FeatureKind {
             FeatureKind::FrameTrim { .. } => "frame_trim",
             FeatureKind::FrameCope { .. } => "frame_cope",
             FeatureKind::FramePlate { .. } => "frame_plate",
+            FeatureKind::SteelBeam { .. } => "steel_beam",
             FeatureKind::Emboss { .. } => "emboss",
             FeatureKind::Rib { .. } => "rib",
             FeatureKind::ReplaceFace { .. } => "replace_face",
@@ -6643,6 +6650,7 @@ impl FeatureKind {
             "FrameCopeFeature" => "frame_cope",
             "JointPlateFeature" => "frame_joint_plate",
             "FramePlateFeature" => "frame_plate",
+            "SteelBeamFeature" => "steel_beam",
             "EmbossFeature" => "emboss",
             "BossFeature" => "boss",
             "LipFeature" | "GrooveFeature" => "lip",
@@ -6775,6 +6783,7 @@ impl FeatureKind {
             FeatureKind::FrameTrim { .. } => DefaultFeatureKind::MemberTrim,
             FeatureKind::FrameCope { .. } => DefaultFeatureKind::Cope,
             FeatureKind::FramePlate { .. } => DefaultFeatureKind::MountingPlate,
+            FeatureKind::SteelBeam { .. } => DefaultFeatureKind::SteelBeam,
             FeatureKind::Emboss { .. } => DefaultFeatureKind::Emboss,
             FeatureKind::Boss { .. } => DefaultFeatureKind::Boss,
             FeatureKind::Lip { groove: false, .. } => DefaultFeatureKind::Lip,
@@ -7034,6 +7043,7 @@ define_default_feature_kinds!(
     MemberTrim => ("MemberTrim", "feature_name.MemberTrim", None),
     Cope => ("Cope", "feature_name.Cope", Some("cmd.frame_cope")),
     MountingPlate => ("MountingPlate", "feature_name.MountingPlate", Some("cmd.frame.plate")),
+    SteelBeam => ("SteelBeam", "feature_name.SteelBeam", Some("cmd.frame.beam")),
     Emboss => ("Emboss", "feature_name.Emboss", Some("cmd.solid_emboss")),
     Boss => ("Boss", "feature_name.Boss", Some("cmd.plastic_boss")),
     Lip => ("Lip", "feature_name.Lip", Some("cmd.plastic_lip")),
@@ -9757,6 +9767,11 @@ impl Document {
         if let Some((key, m)) = self.materials.get_key_value(body) {
             return Some((key.as_str(), m.as_str()));
         }
+        if let Some((key, beam)) = creators.steel_beam(body)
+            && let Some(grade) = beam.grade()
+        {
+            return Some((key, grade));
+        }
         let mut visited: Vec<&str> = Vec::new();
         let mut budget = self.features.len().saturating_mul(8).max(64);
         self.resolved_inherited_material(body, body, creators, &mut visited, &mut budget)
@@ -9821,6 +9836,11 @@ impl Document {
         if let Some((key, m)) = self.materials.get_key_value(seed) {
             return Some((key.as_str(), m.as_str()));
         }
+        if let Some((key, beam)) = creators.steel_beam(seed)
+            && let Some(grade) = beam.grade()
+        {
+            return Some((key, grade));
+        }
         visited.push(seed);
         let result = self.resolved_inherited_material(seed, root, creators, visited, budget);
         visited.pop();
@@ -9867,25 +9887,46 @@ impl Document {
     }
 
     /// A physical material's name as the library or this design spells it (case-insensitive
-    /// lookup): built-in materials first, then the design's own.
+    /// lookup): built-in materials first, then the design's own, then the built-in steel grades
+    /// ([`STEEL_GRADES`]).
     pub fn material_name(&self, name: &str) -> Option<String> {
         MATERIALS
             .iter()
             .find(|(n, ..)| n.eq_ignore_ascii_case(name.trim()))
             .map(|(n, ..)| n.to_string())
             .or_else(|| self.user_material(name).map(|m| m.name.clone()))
+            .or_else(|| steel_grade(name).map(|(n, ..)| n.to_string()))
+    }
+
+    /// Whether a new design material can't take `name`: a built-in material or a design material
+    /// has it. A steel grade's name is free for the design's own.
+    pub fn defines_material(&self, name: &str) -> bool {
+        material_density(name).is_some() || self.user_material(name).is_some()
+    }
+
+    /// The steel grades this design has no material of its own in place of.
+    pub fn steel_grades(&self) -> impl Iterator<Item = (&'static str, f64)> {
+        STEEL_GRADES.iter().filter(|(n, ..)| self.user_material(n).is_none()).map(|&(n, d, _)| (n, d))
     }
 
     /// Density of a physical material (g/cm³): built-in or defined in this design. A design
     /// material with an unusable density (a damaged file) has none.
     pub fn material_density(&self, name: &str) -> Option<f64> {
-        material_density(name).or_else(|| self.user_material(name).map(|m| m.density).filter(|d| valid_density(*d)))
+        material_density(name).or_else(|| match self.user_material(name) {
+            Some(m) => Some(m.density).filter(|d| valid_density(*d)),
+            None => steel_grade(name).map(|(_, d, _)| *d),
+        })
     }
 
     /// The look a physical material gives a body without an appearance of its own.
     pub fn material_look(&self, name: &str) -> Option<crate::appearance::Look> {
         crate::appearance::material_look(name).or_else(|| {
-            let mut look = self.user_material(name)?.appearance.clone()?;
+            let Some(own) = self.user_material(name) else {
+                let (name, _, look) = steel_grade(name)?;
+                let (color, opacity) = (*look)?;
+                return Some(crate::appearance::Look { name: name.to_string(), color, opacity, pbr: None, origin: None });
+            };
+            let mut look = own.appearance.clone()?;
             // A damaged file's opacity is shown opaque rather than trusted.
             if !(look.opacity.is_finite() && (0.0..=1.0).contains(&look.opacity)) {
                 look.opacity = 1.0;
@@ -9894,9 +9935,10 @@ impl Document {
         })
     }
 
-    /// Every physical material's name: the built-in library, then the design's own.
+    /// Every physical material's name: the built-in library and steel grades, then the design's own.
     pub fn material_names(&self) -> Vec<String> {
-        MATERIALS.iter().map(|(n, ..)| n.to_string()).chain(self.user_materials.iter().map(|m| m.name.clone())).collect()
+        let built_in = MATERIALS.iter().map(|(n, ..)| *n).chain(self.steel_grades().map(|(n, _)| n));
+        built_in.map(str::to_string).chain(self.user_materials.iter().map(|m| m.name.clone())).collect()
     }
 
     /// The component a body belongs to: where it was moved, else its feature's.
@@ -11506,6 +11548,27 @@ impl<'a> BodyCreators<'a> {
     /// A multi-seed `Pattern` with `join: true` (or `Mirror` with `combine: true`) splits
     /// disconnected `lumps()` without a fixed per-seed slot layout in `body_names`; unmerged
     /// lumps resolve unanimously when every seed carries the same material.
+    /// The steel beam that made `body`, with the body's name as its feature stores it.
+    pub(crate) fn steel_beam(&self, body: &str) -> Option<(&'a str, &'a crate::steel_beam::Beam)> {
+        let (f, slot) = self.find(body)?;
+        let FeatureKind::SteelBeam { beam } = &f.kind else { return None };
+        Some((f.body_names.get(slot)?.as_str(), beam))
+    }
+
+    /// The look of the class of the steel beam `body` is, or is a copy of.
+    pub(crate) fn class_look(&self, body: &str) -> Option<crate::appearance::Look> {
+        let mut name = body;
+        // A chain of copies is followed back this far: longer ones show their material.
+        for _ in 0..64 {
+            if let Some((_, beam)) = self.steel_beam(name) {
+                return Some(beam.class_look());
+            }
+            let CopyMaterialSources::Single(seed) = self.copy_material_sources(name) else { return None };
+            name = seed;
+        }
+        None
+    }
+
     pub(crate) fn copy_material_sources(&self, body: &str) -> CopyMaterialSources<'a> {
         if body.is_empty() {
             return CopyMaterialSources::None;
@@ -11701,7 +11764,11 @@ impl<'a> BodyCreators<'a> {
 /// The built-in material library: (name, density), and each material's colour.
 #[path = "../embedded/assets/materials/library.rs"]
 mod materials;
-pub use materials::{DEFAULT_DENSITY, DEFAULT_MATERIAL, MATERIALS};
+pub use materials::{DEFAULT_DENSITY, DEFAULT_MATERIAL, MATERIALS, STEEL_GRADES};
+
+fn steel_grade(name: &str) -> Option<&'static (&'static str, f64, Option<([u8; 3], f64)>)> {
+    STEEL_GRADES.iter().find(|(n, ..)| n.eq_ignore_ascii_case(name.trim()))
+}
 
 /// A physical material defined in a design (`material.create`): its name, its density and,
 /// optionally, the look it gives bodies without an appearance of their own.

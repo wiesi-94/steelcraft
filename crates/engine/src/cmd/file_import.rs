@@ -900,10 +900,10 @@ fn file_material(doc: &mut solidcraft_doc::Document, m: &solidcraft_kernel::File
     if doc.user_materials.len() >= solidcraft_doc::MAX_USER_MATERIALS {
         return None;
     }
-    let new = if doc.material_name(&name).is_none() {
+    let new = if !doc.defines_material(&name) {
         name
     } else {
-        (1..=solidcraft_doc::MAX_USER_MATERIALS + 1).map(|k| format!("{name} (imported {k})")).find(|n| doc.material_name(n).is_none())?
+        (1..=solidcraft_doc::MAX_USER_MATERIALS + 1).map(|k| format!("{name} (imported {k})")).find(|n| !doc.defines_material(n))?
     };
     doc.user_materials.push(solidcraft_doc::UserMaterial { name: new.clone(), density, appearance: None, physical_card: None, origin: None });
     Some(new)

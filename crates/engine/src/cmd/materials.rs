@@ -213,11 +213,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
             param_warnings: Vec::new(),
         }
     } else {
-        let density = MATERIALS
-            .iter()
-            .find(|(n, ..)| *n == canonical.as_str())
-            .map(|(_, density, _)| *density)
-            .ok_or_else(|| bad(cmd, "material is unavailable"))?;
+        let density = s.doc.material_density(&canonical).ok_or_else(|| bad(cmd, "material is unavailable"))?;
         MaterialInspected {
             name: canonical,
             density_g_cm3: density,

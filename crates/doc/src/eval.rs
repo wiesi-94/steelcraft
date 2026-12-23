@@ -38861,6 +38861,7 @@ fn eval_feature_kind(
         FeatureKind::FrameTrim { .. } => frame_member::trim(doc, vals, f, st, warning),
         FeatureKind::FrameCope { .. } => frame_member::cope(doc, f, st),
         FeatureKind::FramePlate { .. } => crate::frame_plate::evaluate(doc, vals, f, st),
+        FeatureKind::SteelBeam { beam } => crate::steel_beam::evaluate(beam, vals, f, st),
         FeatureKind::BoundingSolid { bodies, body_features, margin, contents, margins } => {
             let m = val(vals, margin, Kind::Length)?;
             let side = |i: usize| margins.as_ref().and_then(|ms| ms.get(i)).map_or(Ok(m), |e| val(vals, e, Kind::Length));
@@ -39780,7 +39781,7 @@ pub fn disambiguated_body_name_base(name: &str) -> Option<&str> {
 }
 
 /// `base`, or `base (2)`, `base (3)`… if a body already has that name.
-fn unique_body_name(st: &ModelState, base: &str) -> String {
+pub(crate) fn unique_body_name(st: &ModelState, base: &str) -> String {
     let base = if base.trim().is_empty() { "Body" } else { base.trim() };
     if st.body(base).is_none() {
         return base.to_string();

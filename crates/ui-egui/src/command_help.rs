@@ -116,6 +116,7 @@ pub const DOCUMENTED: &[&str] = &[
     "frame.end_plate",
     "frame.gusset",
     "frame.member",
+    "frame.beam",
     "frame.plate",
     "frame.rotate_member",
     "frame.trim",

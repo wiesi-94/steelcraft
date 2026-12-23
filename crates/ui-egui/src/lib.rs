@@ -89,6 +89,7 @@ pub mod dialogs_end_cap;
 pub mod dialogs_end_plate;
 pub mod dialogs_frame;
 pub mod dialogs_frame_plate;
+pub mod dialogs_steel_beam;
 pub mod dialogs_gear;
 pub mod dialogs_generator;
 pub mod dialogs_gusset;
@@ -513,6 +514,7 @@ pub mod space_mouse_calibration;
 pub mod space_mouse_model;
 pub mod space_mouse_offer;
 pub mod stand_up;
+pub mod steel_beam_handles;
 pub(crate) mod thickness_job;
 pub(crate) mod verify_job;
 pub use solidcraft_ui_kit::start_page;
@@ -2456,7 +2458,7 @@ impl SolveApp {
             if session.doc.user_materials.len() >= solidcraft_engine::doc::MAX_USER_MATERIALS {
                 break;
             }
-            if session.doc.material_name(&material.name).is_none() {
+            if !session.doc.defines_material(&material.name) {
                 session.doc_mut().user_materials.push(material.clone());
             }
         }

@@ -271,6 +271,10 @@ pub(super) fn fixtures() -> Vec<(&'static str, Value)> {
             "frame_plate",
             json!({"type":"frame_plate","member":{"feature":7,"line":"line1"},"plane":plane("plate"),"shape":{"shape":"rectangle","width":"plate.width","height":"plate.height"},"holes":{"pattern":"circle","diameter":"plate.hole","pitch_diameter":"plate.pitch","count":6,"angle":"plate.hole_angle"},"thickness":"plate.thickness","offset":"plate.offset","x_offset":"plate.x","y_offset":"plate.y","angle":"plate.angle"}),
         ),
+        (
+            "steel_beam",
+            json!({"type": "steel_beam", "beam": {"start": ["beam.x", "beam.y", "beam.z"], "end": [4000, "beam.end_y", 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam.diameter", "wall": "beam.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane": "left", "plane_offset": "beam.plane", "rotation": "front", "rotation_angle": "beam.angle", "depth": "middle", "depth_offset": "beam.depth"}, "start_offset": ["beam.sx", "beam.sy", "beam.sz"], "end_offset": ["beam.ex", "beam.ey", "beam.ez"]}}),
+        ),
         ("emboss", json!({"type": "emboss", "sketch": 1, "profiles": {"type": "all"}, "depth": "emboss.depth"})),
         ("rib", json!({"type": "rib", "sketch": 1, "curves": ["l1"], "thickness": "rib.thickness", "depth": "rib.depth"})),
         ("replace_face", json!({"type": "replace_face", "faces": [o], "target": plane("replace_face")})),

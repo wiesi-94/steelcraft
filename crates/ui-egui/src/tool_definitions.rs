@@ -196,6 +196,7 @@ pub(super) fn fields(d: &mut Dialog) -> Option<Vec<Field<'_>>> {
         | Kind::FrameTrim { .. }
         | Kind::Gusset { .. }
         | Kind::FramePlate { .. }
+        | Kind::SteelBeam { .. }
         | Kind::CapturePosition { .. }
         | Kind::Appearance { .. }
         | Kind::Motion { .. }

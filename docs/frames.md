@@ -562,6 +562,10 @@ A lost support produces an error rather than attaching to a nearby member. See t
 [Mounting Plate command guide](book/command-guides/frame.plate.md) for `frame.plate`,
 placement axes, expressions and hole-pattern limits.
 
+**Steel Beam** (`frame.beam`) needs no sketch: it lays one standard size between two points of its
+own, which are clicked and later dragged in the view. See the
+[Steel Beam command guide](book/command-guides/frame.beam.md).
+
 ## frame.member
 
 - `sketch`: the frame sketch. `lines`: the curve ids to lay members on (2D or 3D sketch
@@ -867,8 +871,13 @@ keeps its section whatever later tables say, and members are named after the siz
 | RSA | `angle` | BS EN 10056-1 equal angles | `RSA 50x50x5` |
 | SHS, RHS | `rect_tube`, corners 1.5 × wall outside and 1 × wall inside | BS EN 10210-2 hot-finished | `SHS 100x100x5`, `RHS 200x100x6.3` (depth × width) |
 | CHS | `round_tube` | BS EN 10210-2 hot-finished | `CHS 42.4x3.2` |
+| IPE, HEA, HEB, HEM | `i_beam` | EN 10365 I and H sections, named by nominal size | `IPE 200`, `HEA 200` |
+| UPN | `channel`, 8 % flange slope up to 300 mm deep, 5 % above | EN 10365 taper flange channels | `UPN 200` |
+| UPE | `channel` | EN 10365 parallel flange channels | `UPE 200` |
+| FL | `bar` | EN 10058 flat bars, a selection | `FL 100x10` (width × thickness) |
+| RD | `round_bar` | EN 10060 round bars, a selection | `RD 20` |
 
-`frame.profile.list` lists every size by name with the table its dimensions were read from; each
+`frame.profile.list` lists every size by name with the source of its dimensions; each
 size's built section is within 0.5 % of the area that table gives.
 
 Dimensions are refused, with the dimension named, when they are not finite, are outside

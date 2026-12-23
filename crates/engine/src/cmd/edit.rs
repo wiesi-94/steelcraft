@@ -5437,6 +5437,7 @@ fn redefine(s: &mut Session, p: &Value) -> Result<Value> {
                 | "frame.member"
                 | "frame.trim"
                 | "frame.cope"
+                | "frame.beam"
                 | "frame.plate"
                 | "component.capture_position"
         );

@@ -34,15 +34,19 @@ use crate::schema::frame::{
     removed_members, trim_kind, trim_members,
 };
 use crate::schema::frame_plate::{BoltPattern, PlateOutline, PlateParams};
+use crate::schema::steel_beam::BeamParams;
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{Result, Session};
 
+#[path = "frame_beam.rs"]
+mod beam;
 #[path = "frame_cope.rs"]
 mod cope;
 
 const TRIM_CONTRACT: TypedContract<TrimParams> = TypedContract::new();
 
 const PLATE_CONTRACT: TypedContract<PlateParams> = TypedContract::new();
+const BEAM_CONTRACT: TypedContract<BeamParams> = TypedContract::new();
 
 #[cfg(test)]
 #[path = "frame_tests.rs"]
@@ -97,6 +101,13 @@ pub static COMMANDS: &[CommandSpec] = &[
         feature_common_doc!(),
         ". Returns the feature and the bodies it changed"
     )),
+    CommandSpec::new("frame.beam", "Steel Beam", crate::checked!("frame.beam", beam::beam))
+        .at("WELDMENTS", "CREATE")
+        .icon("steel_beam")
+        .enabled(not_in_sketch)
+        .contract(&BEAM_CONTRACT)
+        .output(output_schema_for::<FeatureResult>)
+        .params(concat!("start, end: [x,y,z] (mm or length expressions, fixed coordinates); ", profile_doc!(), "; beam_name?: the beam's and its body's name (default BEAM); material?: a grade by name (default S235JR, \"\" for none); finish?: text; class?: 0…14, the beam's colour (default 3); part_prefix?, assembly_prefix?: text (default w and B), part_start?, assembly_start?: whole numbers (default 1), kept for numbering; plane?: middle (default) | left | right of the line, plane_offset?: further that way (from the middle: left); rotation?: top (default, web upright) | front | below | back (turned 90, 180, 270 degrees), rotation_angle?: added to it; depth?: behind (default, below the line) | front (above it) | middle, depth_offset?: further that way (from the middle: up); start_offset?, end_offset?: [dx,dy,dz] moving that end along the beam's own x (start to end), y (left) and z (up), default 0. One straight member as its own body", feature_common_doc!())),
     CommandSpec::new("frame.plate", "Mounting Plate", crate::checked!("frame.plate", plate))
         .at("WELDMENTS", "CREATE")
         .icon("frame_plate")
@@ -110,7 +121,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         .doc_only()
         .contract(&LIST_CONTRACT)
         .output(output_schema_for::<ProfileListResult>)
-        .params("family?: RSC|PFC|RSA|SHS|RHS|CHS (list only that family's sizes). Returns kinds: [{kind, label, required, optional, example}]: the built-in profiles, each SolidCraft's own parametric definition; and sizes: [{family, kind, standard, source, names, additional?}]: the standard steel sizes by name, each family with the published table its dimensions come from (frame.profile.properties with {profile: {size}} gives a size's dimensions and section)"),
+        .params("family?: RSC|PFC|RSA|SHS|RHS|CHS|IPE|HEA|HEB|HEM|UPN|UPE|FL|RD (list only that family's sizes). Returns kinds: [{kind, label, required, optional, example}]: the built-in profiles, each SolidCraft's own parametric definition; and sizes: [{family, kind, standard, source, names, additional?}]: the standard steel sizes by name, each family with the published table its dimensions come from (frame.profile.properties with {profile: {size}} gives a size's dimensions and section)"),
     CommandSpec::new("frame.profile.properties", "Profile Properties", crate::checked!("frame.profile.properties", properties))
         .icon("measure")
         .noundo()
@@ -266,14 +277,15 @@ fn list(_: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(
             v.as_str()
-                .and_then(|f| Family::ALL.into_iter().find(|x| x.prefix() == f))
-                .ok_or_else(|| bad(cmd, "`family` must be RSC, PFC, RSA, SHS, RHS or CHS"))?,
+                .and_then(|f| Family::ALL.iter().copied().find(|x| x.prefix() == f))
+                .ok_or_else(|| bad(cmd, format!("`family` must be one of {}", Family::prefixes())))?,
         ),
     };
     let kinds = frame::profile_kinds().iter().map(ProfileKindInfo::from).collect();
     let all = sizes::standard_sizes();
     let sizes = Family::ALL
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|f| only.is_none_or(|o| o == *f))
         .filter_map(|family| {
             let members: Vec<&sizes::StandardSize> = all.iter().filter(|s| s.family == family).collect();
