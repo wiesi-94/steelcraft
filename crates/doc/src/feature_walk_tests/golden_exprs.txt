@@ -478,6 +478,20 @@ frame_plate
     Y Offset = plate.y (Length)
     Rotation = plate.angle (Angle)
   expressions: plate.angle, plate.offset, plate.width, plate.height, plate.hole, plate.pitch, plate.hole_angle, plate.thickness, plate.offset, plate.x, plate.y, plate.angle, 0, 0, 0
+steel_beam
+  inputs:
+    Diameter = beam.diameter (Length)
+    Wall = beam.wall (Length)
+    On Plane = beam.plane (Length)
+    Rotation = beam.angle (Angle)
+    At Depth = beam.depth (Length)
+    Start Dx = beam.sx (Length)
+    Start Dy = beam.sy (Length)
+    Start Dz = beam.sz (Length)
+    End Dx = beam.ex (Length)
+    End Dy = beam.ey (Length)
+    End Dz = beam.ez (Length)
+  expressions: beam.diameter, beam.wall, beam.plane, beam.angle, beam.depth, beam.sx, beam.sy, beam.sz, beam.ex, beam.ey, beam.ez, beam.x, beam.y, beam.z, 4000, beam.end_y, 0
 emboss
   inputs:
     Depth = emboss.depth (Length)
