@@ -326,5 +326,8 @@
     "ui.steel_beam.end_dx": "끝 Dx",
     "ui.steel_beam.end_dy": "끝 Dy",
     "ui.steel_beam.end_dz": "끝 Dz"
+  },
+  "fr": {
+    "cmd.frame.beam": "Poutre en acier"
   }
 }

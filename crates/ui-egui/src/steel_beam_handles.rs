@@ -48,6 +48,12 @@ fn saved(app: &SolveApp, id: u64) -> Option<Beam> {
     Some(Beam::of_saved(app, beam, &crate::dialogs::feature_frame(&app.session, f.component)))
 }
 
+/// The feature that made `body`, from the world on screen: asked for every frame, so it must not
+/// place the design again while a joint is dragged.
+fn made_by(app: &SolveApp, body: &str) -> Option<u64> {
+    crate::open_meshing::shown_world(app).body(body).map(|b| b.feature)
+}
+
 /// The selected beams, while nothing else is going on in the view.
 fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
     if app.dialog.is_some() || app.tool.is_some() || app.session.active_sketch.is_some() {
@@ -56,7 +62,7 @@ fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
     let mut out: Vec<(u64, Beam)> = Vec::new();
     for sel in app.session.selection.iter().take(MAX_SHOWN) {
         let (Sel::Body { name } | Sel::Face { body: name, .. }) = sel else { continue };
-        if let Some(id) = crate::context_menu::body_feature(app, name)
+        if let Some(id) = made_by(app, name)
             && !out.iter().any(|(other, _)| *other == id)
             && let Some(beam) = saved(app, id)
         {
@@ -81,9 +87,7 @@ fn snapped(app: &SolveApp, proj: &Proj, pos: Pos2, own: Option<u64>) -> Option<V
         return Some(*at);
     }
     crate::viewport::pick_all(app, proj, pos).into_iter().find_map(|hit| match hit {
-        Hit::Vertex { body, point } if !body.is_empty() && own.is_none_or(|id| crate::context_menu::body_feature(app, &body) != Some(id)) => {
-            Some(point)
-        }
+        Hit::Vertex { body, point } if !body.is_empty() && own.is_none_or(|id| made_by(app, &body) != Some(id)) => Some(point),
         Hit::SketchPoint { sketch, at, .. } => crate::canvas::profile_plane(app, sketch).map(|plane| plane.to_world(at)),
         _ => None,
     })
