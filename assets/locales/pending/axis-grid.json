@@ -1,7 +1,7 @@
 {
   "en": {
     "cmd.frame.grid": "Axis Grid",
-    "help.frame.grid": "Lays out a building's labelled axes and levels. Points of steel beams attach to where the lines cross and follow when you change the spacing.",
+    "help.frame.grid": "Lays out a building's labeled axes and levels. Points of steel beams attach to where the lines cross and follow when you change the spacing.",
     "feature_name.AxisGrid": "AxisGrid{number}",
     "ui.axis_grid_title": "AXIS GRID",
     "ui.axis_grid.x": "Lines in X",
@@ -17,7 +17,7 @@
     "ui.axis_grid.origin_y": "Y0",
     "ui.axis_grid.origin_z": "Z0",
     "ui.axis_grid.magnetic": "Magnetic",
-    "ui.axis_grid.color": "Colour",
+    "ui.axis_grid.color": "Color",
     "ui.axis_grid.places_hint": "Spacing in mm, separated by spaces; 3*6000 gives three alike. Heights are measured from the origin."
   },
   "ar": {
