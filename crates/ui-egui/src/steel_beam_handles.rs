@@ -320,6 +320,16 @@ fn shown(app: &SolveApp) -> Vec<Shown> {
         };
         return selected(app).into_iter().map(draw).collect();
     };
+    if let Some(along) = b.along.as_ref().filter(|a| !a.joined && a.curves.len() > 1) {
+        // A beam each: every curve shows its own points, which stay on it.
+        let each = |curve: &String| {
+            let mut one = Beam::default();
+            one.toggle_curve(along.sketch, curve, along.reversed);
+            let (ends, straight) = one.along_ends(app)?;
+            Some(Shown { feature: None, points: ends.map(Some), attached: [true, true], moves: false, straight })
+        };
+        return along.curves.iter().filter_map(each).collect();
+    }
     if b.along.is_some() {
         let ends = b.along_ends(app);
         let straight = ends.is_some_and(|(_, straight)| straight);

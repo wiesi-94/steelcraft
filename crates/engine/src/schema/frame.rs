@@ -208,7 +208,7 @@ impl<'de> Deserialize<'de> for FamilyParam {
         v.as_str()
             .and_then(|f| Family::ALL.iter().copied().find(|x| x.prefix() == f))
             .map(FamilyParam)
-            .ok_or_else(|| D::Error::custom(whole(&format!("`family` must be one of {}", Family::prefixes()))))
+            .ok_or_else(|| D::Error::custom(whole(format!("`family` must be one of {}", Family::prefixes()))))
     }
 }
 
