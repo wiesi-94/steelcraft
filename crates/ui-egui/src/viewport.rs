@@ -7571,6 +7571,11 @@ pub fn pick_all(app: &SolveApp, proj: &Proj, pos: Pos2) -> Vec<Hit> {
     scoped_hits(app, proj, pos, PickOptions { all: true, include_midpoints: true, ..PickOptions::default() }).unwrap_or_default()
 }
 
+/// [`pick_all`] with the points of every shown sketch, for what snaps to them.
+pub(crate) fn pick_all_with_points(app: &SolveApp, proj: &Proj, pos: Pos2) -> Vec<Hit> {
+    scoped_hits(app, proj, pos, PickOptions { all: true, other_sketch_points: true, ..PickOptions::default() }).unwrap_or_default()
+}
+
 /// See-through candidates under the pointer: [`pick_all`] with hidden things and the inside of
 /// solids, along the one ray under the pointer. Points and curves keep the ordinary click
 /// tolerance; nothing is gathered from rays beside it, so the list holds what is under the mouse

@@ -181,6 +181,15 @@ frame_plate
 steel_beam
   moves: beam.end[0], beam.end[1], beam.end[2], beam.start[0], beam.start[1], beam.start[2]
   placement: 4000, beam.end_y, 0
+steel_beam_attached
+  moves: beam.end[0], beam.end[1], beam.end[2], beam.start[0], beam.start[1], beam.start[2]
+  placement: 4000, 0, 0
+steel_beam_along
+  moves: beam.end[0], beam.end[1], beam.end[2], beam.start[0], beam.start[1], beam.start[2]
+  placement: 4000, 0, 0
+axis_grid
+  moves: grid.origin[0], grid.origin[1], grid.origin[2]
+  placement: grid.x, grid.y, grid.z
 emboss
   face points: [5, 5.5, 5.25]
   profiles: 1 all

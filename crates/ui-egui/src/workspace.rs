@@ -1666,7 +1666,7 @@ mod tests {
         type Slots = fn(&Tokens) -> [egui::Color32; 3];
         let main: Slots = |t| [t.accent, t.selected_ink, t.accent_soft];
         let render: Slots = |t| [t.render_fill, t.render_ink, t.render_soft];
-        let tabs: [(&str, Slots, Option<&str>); 18] = [
+        let tabs: [(&str, Slots, Option<&str>); 19] = [
             ("MODEL", main, None),
             ("SKETCH", |t| [t.sketch_accent, t.sketch_ink, t.sketch_soft], Some("sketch")),
             ("SURFACE", |t| [t.surface_fill, t.surface_ink, t.surface_soft], Some("surface")),
@@ -1674,6 +1674,7 @@ mod tests {
             ("FORM", |t| [t.form_fill, t.form_tab_ink, t.form_soft], Some("form")),
             ("SHEET METAL", |t| [t.sheet_fill, t.sheet_ink, t.sheet_soft], None),
             ("WELDMENTS", main, None),
+            ("STEELWORK", main, None),
             ("ASSEMBLE", main, None),
             (ASSEMBLE_MODE_TAB, main, None),
             ("INSERT", main, None),

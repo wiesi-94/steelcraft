@@ -3,7 +3,7 @@
 //! ([`crate::steel_beam::Attach::Grid`]).
 //!
 //! The grid is kept in the model as a plane through its origin ([`ConstructGeom::Plane`]), so it
-//! is placed with its component as other construction geometry is, and a sketch can be put on it.
+//! is placed with its component as other construction geometry is.
 
 use std::collections::BTreeMap;
 

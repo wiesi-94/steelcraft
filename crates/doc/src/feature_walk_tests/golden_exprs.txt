@@ -495,6 +495,43 @@ steel_beam
     End Dy = beam.ey (Length)
     End Dz = beam.ez (Length)
   expressions: beam.diameter, beam.wall, beam.plane, beam.angle, beam.depth, beam.sx, beam.sy, beam.sz, beam.ex, beam.ey, beam.ez, beam.x, beam.y, beam.z, 4000, beam.end_y, 0
+steel_beam_attached
+  inputs:
+    Diameter = beam_at.diameter (Length)
+    Wall = beam_at.wall (Length)
+    On Plane = 0 (Length)
+    Rotation = 0 (Angle)
+    At Depth = 0 (Length)
+    Start Dx = 0 (Length)
+    Start Dy = 0 (Length)
+    Start Dz = 0 (Length)
+    End Dx = 0 (Length)
+    End Dy = 0 (Length)
+    End Dz = 0 (Length)
+  expressions: beam_at.diameter, beam_at.wall, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4000, 0, 0
+steel_beam_along
+  inputs:
+    Diameter = beam_along.diameter (Length)
+    Wall = beam_along.wall (Length)
+    On Plane = 0 (Length)
+    Rotation = 0 (Angle)
+    At Depth = 0 (Length)
+    Start Dx = 0 (Length)
+    Start Dy = 0 (Length)
+    Start Dz = 0 (Length)
+    End Dx = 0 (Length)
+    End Dy = 0 (Length)
+    End Dz = 0 (Length)
+  expressions: beam_along.diameter, beam_along.wall, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4000, 0, 0
+axis_grid
+  inputs:
+    Before = grid.x_before (Length)
+    Past = grid.x_past (Length)
+    Before = grid.y_before (Length)
+    Past = grid.y_past (Length)
+    Before = grid.z_before (Length)
+    Past = grid.z_past (Length)
+  expressions: grid.x_before, grid.x_past, grid.y_before, grid.y_past, grid.z_before, grid.z_past, grid.x, grid.y, grid.z
 emboss
   inputs:
     Depth = emboss.depth (Length)
