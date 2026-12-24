@@ -151,7 +151,7 @@ fn grid_crossing(app: &SolveApp, proj: &Proj, pos: Pos2) -> Option<Place> {
 /// A corner, sketch point or crossing under the pointer, else another beam's point, which shares
 /// what it is attached to; not one of beam `own`.
 fn snapped(app: &SolveApp, proj: &Proj, pos: Pos2, own: Option<u64>) -> Option<Place> {
-    let hits = crate::viewport::pick_all(app, proj, pos);
+    let hits = crate::viewport::pick_all_with_points(app, proj, pos);
     if let Some(place) =
         hits.iter().find_map(|hit| attachment(app, hit, own)).or_else(|| crossing(app, proj, &hits, pos)).or_else(|| grid_crossing(app, proj, pos))
     {
@@ -199,7 +199,7 @@ fn pointed(app: &SolveApp, proj: &Proj, pos: Pos2, from: Vec3, own: Option<u64>,
 
 /// The sketch curve under the pointer when no point is, and whether the pointer is nearer its end.
 fn curve_under(app: &SolveApp, proj: &Proj, pos: Pos2) -> Option<(u64, String, bool)> {
-    let hits = crate::viewport::pick_all(app, proj, pos);
+    let hits = crate::viewport::pick_all_with_points(app, proj, pos);
     if hits.iter().any(|h| attachment(app, h, None).is_some()) || crossing(app, proj, &hits, pos).is_some() {
         return None;
     }

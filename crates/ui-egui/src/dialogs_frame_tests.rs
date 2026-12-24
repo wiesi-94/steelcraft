@@ -4234,6 +4234,8 @@ fn clicking_sketch_curves_lays_steel_beams_along_them() {
     for joined in [false, true] {
         let mut h = crate::scenario::Harness::new();
         beam_sketch(&mut h);
+        // Far enough away that the form at the right does not cover the arc.
+        h.app.cam.distance *= 2.0;
         h.step(&json!({"start": "frame.beam"})).unwrap();
         h.frames(3);
         // The line nearer its start, then the arc at its middle.

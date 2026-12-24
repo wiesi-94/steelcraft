@@ -14014,10 +14014,13 @@ mod tests {
             scroll_to_and_click(&mut h, "prefs:history_in_browser");
             assert!(h.app.preferences.history_in_browser);
             for tab in crate::workspace::choosable_tabs() {
+                // Weldments starts hidden, the others shown.
+                let on = crate::workspace::tab_turned_on(&h.app, tab);
+                assert_eq!(on, tab != "WELDMENTS");
                 scroll_to_and_click(&mut h, &format!("prefs:toolbar_tab:{tab}"));
-                assert!(!crate::workspace::tab_turned_on(&h.app, tab));
+                assert_eq!(crate::workspace::tab_turned_on(&h.app, tab), !on);
                 scroll_to_and_click(&mut h, &format!("prefs:toolbar_tab:{tab}"));
-                assert!(crate::workspace::tab_turned_on(&h.app, tab));
+                assert_eq!(crate::workspace::tab_turned_on(&h.app, tab), on);
             }
             assert_eq!(h.app.session.doc.to_json(), doc);
             h.call("ui.prefs", json!({"button":"cancel"}));

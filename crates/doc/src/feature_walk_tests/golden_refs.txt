@@ -172,6 +172,12 @@ frame_trim
 frame_plate
   remap_refs: member.feature, plane.base.base.feature
 steel_beam
+steel_beam_attached
+  remap_refs: beam.end_at.grid
+steel_beam_along
+  sketches: [1]
+  remap_refs: beam.along.sketch
+axis_grid
 emboss
   sketches: [1]
   remap_refs: sketch, target_features[0]
