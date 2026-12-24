@@ -152,8 +152,7 @@ fn keep(app: &mut SolveApp, id: u64, end: usize, at: Vec3) {
 }
 
 fn colour(end: usize) -> Color32 {
-    let [r, g, b] = POINT_COLORS.get(end).copied().unwrap_or([255, 255, 255]);
-    Color32::from_rgb(r, g, b)
+    crate::theme::model_color(POINT_COLORS.get(end).copied().unwrap_or([255, 255, 255]))
 }
 
 /// Draws the points and runs a drag on them. `camera_drag`: the view is being navigated by the
