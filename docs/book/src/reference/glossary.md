@@ -98,6 +98,17 @@ The part of the 2D Timeline that lists a design's joints in order, with a row fo
 - **Elsewhere:** joint track.
 - **For translators:** not an assembly, which is a design with several components.
 
+### axis grid
+
+The labelled lines a building is laid out on: lines at given X and Y places that cross on every
+level. A steel beam's points attach to its crossings and follow it.
+
+- **In SolidCraft:** `frame.grid`; the design file's feature type `axis_grid`; `grid` in
+  `start_at` and `end_at` of `frame.beam`.
+- **Don't use:** grid (on its own: that is the grid the view draws and snaps to), raster.
+- **Elsewhere:** structural grid, column grid, building grid.
+- **For translators:** the axes of a building, not the grid lines behind a sketch.
+
 ### base feature
 
 A timeline feature that holds bodies as fixed B-rep, with no steps that rebuild them.

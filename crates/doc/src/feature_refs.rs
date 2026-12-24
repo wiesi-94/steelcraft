@@ -159,6 +159,11 @@ impl FeatureKind {
             }
             // Separate members would become more members; only a continuous chain stays one.
             FeatureKind::FrameMember { path_sketch: Some(s), lines, continuous: true, .. } => ids(s.0, lines),
+            FeatureKind::SteelBeam { beam } => {
+                if let Some(along) = &mut beam.along {
+                    ids(along.sketch.0, &mut along.curves);
+                }
+            }
             _ => {}
         }
     }
@@ -181,7 +186,8 @@ impl FeatureKind {
     /// to be picked again ([`crate::tspline_surface`]).
     pub fn deleted_with_sketches(&self) -> Vec<u64> {
         match self {
-            FeatureKind::SurfaceTspline { .. } => Vec::new(),
+            // A steel beam stays too and says what it was attached to is gone.
+            FeatureKind::SurfaceTspline { .. } | FeatureKind::SteelBeam { .. } => Vec::new(),
             _ => self.input_sketches(),
         }
     }

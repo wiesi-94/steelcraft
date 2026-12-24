@@ -264,6 +264,7 @@ pub fn construction_sel(f: &Feature) -> Sel {
     match f.kind {
         FeatureKind::ConstructionPoint { .. } => Sel::ConstructionPoint { name, feature },
         FeatureKind::ConstructionAxis { .. } => Sel::Axis { name, feature },
+        FeatureKind::AxisGrid { .. } => Sel::Feature { id: f.id },
         _ => Sel::Plane { name, feature },
     }
 }

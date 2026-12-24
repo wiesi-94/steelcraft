@@ -2870,6 +2870,10 @@ pub enum FeatureKind {
     SteelBeam {
         beam: Box<crate::steel_beam::Beam>,
     },
+    /// The named lines and levels a building is laid out on ([`crate::axis_grid`]).
+    AxisGrid {
+        grid: Box<crate::axis_grid::AxisGrid>,
+    },
     /// Raise or sink profiles on a planar face, or wrap them on a selected cylindrical wall.
     Emboss {
         sketch: SketchId,
@@ -6361,10 +6365,16 @@ impl FeatureKind {
         matches!(self, FeatureKind::Boss { .. } | FeatureKind::Lip { .. } | FeatureKind::SnapFit { .. } | FeatureKind::Rest { .. })
     }
 
-    /// Construction geometry: a construction plane, axis or point (the browser's Construction
+    /// Construction geometry: a construction plane, axis or point, or an axis grid (the browser's Construction
     /// folder; every feature may read them by name).
     pub fn is_construction(&self) -> bool {
-        matches!(self, FeatureKind::ConstructionPlane { .. } | FeatureKind::ConstructionAxis { .. } | FeatureKind::ConstructionPoint { .. })
+        matches!(
+            self,
+            FeatureKind::ConstructionPlane { .. }
+                | FeatureKind::ConstructionAxis { .. }
+                | FeatureKind::ConstructionPoint { .. }
+                | FeatureKind::AxisGrid { .. }
+        )
     }
 
     /// A sheet metal feature (its result depends on the sheet metal rules).
@@ -6476,6 +6486,7 @@ impl FeatureKind {
             FeatureKind::FrameCope { .. } => "FrameCopeFeature",
             FeatureKind::FramePlate { .. } => "FramePlateFeature",
             FeatureKind::SteelBeam { .. } => "SteelBeamFeature",
+            FeatureKind::AxisGrid { .. } => "AxisGrid",
             FeatureKind::Emboss { .. } => "EmbossFeature",
             FeatureKind::Boss { .. } => "BossFeature",
             FeatureKind::Lip { groove: false, .. } => "LipFeature",
@@ -6596,6 +6607,7 @@ impl FeatureKind {
             FeatureKind::FrameCope { .. } => "frame_cope",
             FeatureKind::FramePlate { .. } => "frame_plate",
             FeatureKind::SteelBeam { .. } => "steel_beam",
+            FeatureKind::AxisGrid { .. } => "axis_grid",
             FeatureKind::Emboss { .. } => "emboss",
             FeatureKind::Rib { .. } => "rib",
             FeatureKind::ReplaceFace { .. } => "replace_face",
@@ -6719,6 +6731,7 @@ impl FeatureKind {
             "JointPlateFeature" => "frame_joint_plate",
             "FramePlateFeature" => "frame_plate",
             "SteelBeamFeature" => "steel_beam",
+            "AxisGrid" => "axis_grid",
             "EmbossFeature" => "emboss",
             "BossFeature" => "boss",
             "LipFeature" | "GrooveFeature" => "lip",
@@ -6852,6 +6865,7 @@ impl FeatureKind {
             FeatureKind::FrameCope { .. } => DefaultFeatureKind::Cope,
             FeatureKind::FramePlate { .. } => DefaultFeatureKind::MountingPlate,
             FeatureKind::SteelBeam { .. } => DefaultFeatureKind::SteelBeam,
+            FeatureKind::AxisGrid { .. } => DefaultFeatureKind::AxisGrid,
             FeatureKind::Emboss { .. } => DefaultFeatureKind::Emboss,
             FeatureKind::Boss { .. } => DefaultFeatureKind::Boss,
             FeatureKind::Lip { groove: false, .. } => DefaultFeatureKind::Lip,
@@ -7009,6 +7023,7 @@ impl FeatureKind {
                 | FeatureKind::ConstructionPlane { .. }
                 | FeatureKind::ConstructionAxis { .. }
                 | FeatureKind::ConstructionPoint { .. }
+                | FeatureKind::AxisGrid { .. }
                 | FeatureKind::CapturePosition { .. }
                 | FeatureKind::Remove { .. }
                 | FeatureKind::FrameMemberTurn { .. }
@@ -7112,6 +7127,7 @@ define_default_feature_kinds!(
     Cope => ("Cope", "feature_name.Cope", Some("cmd.frame_cope")),
     MountingPlate => ("MountingPlate", "feature_name.MountingPlate", Some("cmd.frame.plate")),
     SteelBeam => ("SteelBeam", "feature_name.SteelBeam", Some("cmd.frame.beam")),
+    AxisGrid => ("AxisGrid", "feature_name.AxisGrid", Some("cmd.frame.grid")),
     Emboss => ("Emboss", "feature_name.Emboss", Some("cmd.solid_emboss")),
     Boss => ("Boss", "feature_name.Boss", Some("cmd.plastic_boss")),
     Lip => ("Lip", "feature_name.Lip", Some("cmd.plastic_lip")),

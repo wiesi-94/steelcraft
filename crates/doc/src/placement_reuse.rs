@@ -1251,6 +1251,7 @@ pub(super) fn placement_local_feature_in(doc: &Document, f: &Feature, before: &M
         | FeatureKind::FrameEndPlate { .. }
         | FeatureKind::FramePlate { .. }
         | FeatureKind::SteelBeam { .. }
+        | FeatureKind::AxisGrid { .. }
         | FeatureKind::Emboss { .. }
         | FeatureKind::Rib { .. }
         | FeatureKind::ReplaceFace { .. }

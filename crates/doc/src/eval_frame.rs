@@ -26,6 +26,7 @@ use crate::{DocError, Document, Feature, FeatureId, FeatureKind, ProfileSel, Res
 mod earlier;
 #[path = "frame_paths.rs"]
 mod paths;
+pub(crate) use paths::{beam_path, path_span};
 #[cfg(test)]
 #[path = "eval_frame_stock_tests.rs"]
 mod stock_tests;

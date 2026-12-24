@@ -26,6 +26,7 @@ use super::features::{add_feature, built_length, check_expr, sketch_id};
 use super::sketch::edit;
 use super::{CommandSpec, in_sketch, not_in_sketch};
 use crate::params::{bad, bool_, expr, num, str_, string_list, vec2};
+use crate::schema::axis_grid::GridParams;
 use crate::schema::features::FeatureResult;
 use crate::schema::frame::{
     CORNER_ENTRY, CopeDxfParams, CopeDxfResult, CopeParams, CreatedIds, FrameMemberParams, MemberFeatureDeleted, MultiTrimParams,
@@ -42,11 +43,14 @@ use crate::{Result, Session};
 mod beam;
 #[path = "frame_cope.rs"]
 mod cope;
+#[path = "frame_grid.rs"]
+mod grid;
 
 const TRIM_CONTRACT: TypedContract<TrimParams> = TypedContract::new();
 
 const PLATE_CONTRACT: TypedContract<PlateParams> = TypedContract::new();
 const BEAM_CONTRACT: TypedContract<BeamParams> = TypedContract::new();
+const GRID_CONTRACT: TypedContract<GridParams> = TypedContract::new();
 
 #[cfg(test)]
 #[path = "frame_tests.rs"]
@@ -107,7 +111,14 @@ pub static COMMANDS: &[CommandSpec] = &[
         .enabled(not_in_sketch)
         .contract(&BEAM_CONTRACT)
         .output(output_schema_for::<FeatureResult>)
-        .params(concat!("start, end: [x,y,z] (mm or length expressions, fixed coordinates); ", profile_doc!(), "; beam_name?: the beam's and its body's name (default BEAM); material?: a grade by name (default S235JR, \"\" for none); finish?: text; class?: 0…14, the beam's colour (default 3); part_prefix?, assembly_prefix?: text (default w and B), part_start?, assembly_start?: whole numbers (default 1), kept for numbering; plane?: middle (default) | left | right of the line, plane_offset?: further that way (from the middle: left); rotation?: top (default, web upright) | front | below | back (turned 90, 180, 270 degrees), rotation_angle?: added to it; depth?: behind (default, below the line) | front (above it) | middle, depth_offset?: further that way (from the middle: up); start_offset?, end_offset?: [dx,dy,dz] moving that end along the beam's own x (start to end), y (left) and z (up), default 0. One straight member as its own body", feature_common_doc!())),
+        .params(concat!("start, end: [x,y,z] (mm or length expressions, fixed coordinates), each needed unless start_at/end_at (attached to the model, which it then follows: {point: a point reference as `construct` reads it} | {crossing: [line reference, line reference]} | {grid: {grid: an axis grid feature, x, y, z: its lines' labels}}) or along: {sketch, curves: [line and arc ids in tangent order], reversed?} (the beam runs along them and follows them) gives it; ", profile_doc!(), "; beam_name?: the beam's and its body's name (default BEAM); material?: a grade by name (default S235JR, \"\" for none); finish?: text; class?: 0…14, the beam's colour (default 3); part_prefix?, assembly_prefix?: text (default w and B), part_start?, assembly_start?: whole numbers (default 1), kept for numbering; plane?: middle (default) | left | right of the line, plane_offset?: further that way (from the middle: left); rotation?: top (default, web upright) | front | below | back (turned 90, 180, 270 degrees), rotation_angle?: added to it; depth?: behind (default, below the line) | front (above it) | middle, depth_offset?: further that way (from the middle: up); start_offset?, end_offset?: [dx,dy,dz] moving that end along the beam's own x (start to end), y (left) and z (up), default 0 (a bent beam: the same dy and dz at both ends). One member as its own body", feature_common_doc!())),
+    CommandSpec::new("frame.grid", "Axis Grid", crate::checked!("frame.grid", grid::grid))
+        .at("STEELWORK", "CREATE")
+        .icon("axis_grid")
+        .enabled(not_in_sketch)
+        .contract(&GRID_CONTRACT)
+        .output(output_schema_for::<FeatureResult>)
+        .params(concat!("x, y: {places, labels?, before?, past?} (places: mm separated by spaces, `3*6000` for three alike, the first from the origin and each other from the line before; labels: separated by spaces, default 1, 2… on x and A, B… on y; before, past: how far the lines along that axis run on beyond its outer places, default 2000 mm); z?: the same for the levels, each place a height from the origin (default one at 0; labels default to the heights); origin?: [x,y,z], default the origin; color?: [r,g,b]; magnetic?: bool (default true: beam points put on the grid in the view attach to it). Labelled construction lines on every level; makes no body", feature_common_doc!())),
     CommandSpec::new("frame.plate", "Mounting Plate", crate::checked!("frame.plate", plate))
         .at("WELDMENTS", "CREATE")
         .icon("frame_plate")

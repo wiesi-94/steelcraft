@@ -476,7 +476,7 @@ pub const SECTIONS: &[Section] = &[
     },
     Section { tab: "WELDMENTS", panel: "MODIFY", promoted: 1, ids: &["frame.rotate_member", "frame.trim"] },
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
-    Section { tab: "STEELWORK", panel: "CREATE", promoted: 1, ids: &["frame.beam"] },
+    Section { tab: "STEELWORK", panel: "CREATE", promoted: 2, ids: &["frame.beam", "frame.grid"] },
 ];
 
 const LEGACY_SURFACE_CREATE: Section =

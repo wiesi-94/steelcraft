@@ -113,6 +113,7 @@ pub const DOCUMENTED: &[&str] = &[
     "form.repair",
     "form.surface",
     "frame.beam",
+    "frame.grid",
     "frame.end_cap",
     "frame.end_plate",
     "frame.gusset",

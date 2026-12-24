@@ -786,6 +786,7 @@ crate::dialog_descriptor::dialog_descriptors! {
             Gusset(crate::dialogs_gusset::Gusset),
             FramePlate(crate::dialogs_frame_plate::Plate),
             SteelBeam(Box<crate::dialogs_steel_beam::Beam>),
+            AxisGrid(Box<crate::dialogs_axis_grid::Grid>),
             /// Capture Position (`dialogs_capture`).
             CapturePosition(crate::dialogs_capture::CapturePosition),
             /// Appearance (`dialogs_appearance`).
@@ -2098,6 +2099,7 @@ impl Dialog {
                     .or_else(|| crate::dialogs_gusset::start(app, id))
                     .or_else(|| crate::dialogs_frame_plate::start(app, id))
                     .or_else(|| crate::dialogs_steel_beam::start(id))
+                    .or_else(|| crate::dialogs_axis_grid::start(id))
                     .or_else(|| crate::dialogs_appearance::start(app, id))
                     .or_else(|| crate::dialogs_motion::start(app, id))
                     .or_else(|| crate::dialogs_parts::start(app, id))
@@ -2675,6 +2677,7 @@ impl Dialog {
             | Kind::RotateMember(_)
             | Kind::FramePlate(_)
             | Kind::SteelBeam(_)
+            | Kind::AxisGrid(_)
             | Kind::FrameTrim(_)
             | Kind::Gusset(_)
             | Kind::TabSlot(_) => return true,
@@ -5399,6 +5402,7 @@ fn title(k: &Kind) -> &'static str {
         Kind::Gusset(_) => "ui.gusset_title",
         Kind::FramePlate(_) => "ui.mounting_plate_title",
         Kind::SteelBeam(_) => "ui.steel_beam_title",
+        Kind::AxisGrid(_) => "ui.axis_grid_title",
         Kind::CapturePosition(_) => "ui.capture_position_title",
         Kind::Appearance(_) => "APPEARANCE",
         Kind::Motion(k) => k.title(),
@@ -13289,6 +13293,7 @@ fn feature_commands(app: &SolveApp, d: &Dialog, preview: bool) -> Result<Vec<(St
         Kind::Gusset(k) => return crate::dialogs_gusset::commands(app, k, &d.inputs, &d.extra),
         Kind::FramePlate(k) => return crate::dialogs_frame_plate::commands(app, k, &d.inputs, &d.extra),
         Kind::SteelBeam(k) => return crate::dialogs_steel_beam::commands(app, k, &d.extra),
+        Kind::AxisGrid(k) => return crate::dialogs_axis_grid::commands(k, &d.extra),
         Kind::CapturePosition(k) => return crate::dialogs_capture::commands(app, k),
         Kind::Appearance(k) => return Ok(crate::dialogs_appearance::commands(k, &d.inputs)),
         Kind::Motion(k) => return crate::dialogs_motion::commands(app, k, &d.inputs),
@@ -17091,7 +17096,8 @@ fn for_feature_filled(app: &SolveApp, id: u64, marker: Option<usize>) -> Option<
                 .or_else(|| crate::dialogs_frame::trim_for_feature(app, other))
                 .or_else(|| crate::dialogs_gusset::for_feature(app, other, f.component, &feature_frame(s, f.component)))
                 .or_else(|| crate::dialogs_frame_plate::for_feature(app, other, f.component, &feature_frame(s, f.component)))
-                .or_else(|| crate::dialogs_steel_beam::for_feature(app, other, &feature_frame(s, f.component)))
+                .or_else(|| crate::dialogs_steel_beam::for_feature(app, &f, other, &feature_frame(s, f.component)))
+                .or_else(|| crate::dialogs_axis_grid::for_feature(app, other, &feature_frame(s, f.component)))
                 .or_else(|| crate::dialogs_surface::for_feature(app, other, &feature_frame(s, f.component), &f.face_names))?;
             let mut d = Dialog::new(kind, inputs);
             d.extra = extra;

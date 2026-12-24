@@ -4168,6 +4168,141 @@ fn a_steel_beam_is_placed_by_two_clicks_and_its_points_can_be_dragged() {
     assert!(near(beam_point(&h, 0), 0.0, 0.0), "one undo takes the drag back: {:?}", beam_point(&h, 0));
 }
 
+/// The steel beams of the design and where each starts and ends.
+fn steel_beams(h: &crate::scenario::Harness) -> Vec<(u64, [Vec3; 2])> {
+    let s = &h.app.session;
+    let ends = |f: &solidcraft_engine::doc::Feature| solidcraft_engine::doc::steel_beam::ends(&s.doc, f, &s.model.state_before(f.id)).ok();
+    s.doc.features.iter().filter_map(|f| Some((f.id, ends(f)?))).collect()
+}
+
+fn at_point(at: Vec3, x: f64, y: f64) -> bool {
+    at.dist(Vec3::new(x, y, 0.0)) < 1e-6
+}
+
+/// A top view of a sketch with a line along X, one across it at x = 40, and an arc from the end of
+/// the first; the sketch and its curves.
+fn beam_sketch(h: &mut crate::scenario::Harness) -> Vec<String> {
+    let mut ids = Vec::new();
+    h.app.run("sketch.create", json!({"plane": "XY", "name": "Axes"})).unwrap();
+    for (id, p) in [
+        ("sketch.line", json!({"points": [[-60, 0], [60, 0]]})),
+        ("sketch.line", json!({"points": [[40, -40], [40, 40]]})),
+        ("sketch.arc.three_point", json!({"start": [60, 0], "end": [90, 30], "through": [60.0 + 30.0 / 2f64.sqrt(), 30.0 - 30.0 / 2f64.sqrt()]})),
+    ] {
+        ids.push(h.app.run(id, p).unwrap()["created"]["curves"][0].as_str().unwrap().to_string());
+    }
+    h.app.run("sketch.finish", json!({})).unwrap();
+    h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
+    h.settle();
+    ids
+}
+
+/// A point put where two sketch lines cross or on a line's end attaches there and moves with the
+/// sketch; dragged away it is free again.
+#[test]
+fn a_steel_beams_points_attach_to_a_sketch_and_come_off_when_dragged_away() {
+    let mut h = crate::scenario::Harness::new();
+    beam_sketch(&mut h);
+    h.step(&json!({"start": "frame.beam"})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"world": [40, 0, 0]}})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"world": [-60, 0, 0]}})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+    h.settle();
+    let beams = steel_beams(&h);
+    let [(id, [start, end])] = beams.as_slice() else { panic!("one beam: {beams:?}") };
+    let id = *id;
+    assert!(at_point(*start, 40.0, 0.0) && at_point(*end, -60.0, 0.0), "{beams:?}");
+    let attached = |h: &crate::scenario::Harness| match &h.app.session.doc.feature(id).unwrap().kind {
+        solidcraft_engine::doc::FeatureKind::SteelBeam { beam } => [beam.start_at.is_some(), beam.end_at.is_some()],
+        _ => panic!("a steel beam"),
+    };
+    assert_eq!(attached(&h), [true, true]);
+    h.app.session.selection = vec![Sel::Body { name: "BEAM".into() }];
+    h.frames(3);
+    h.step(&json!({"drag": [{"handle": "beam:end"}, {"world": [-20, -50, 0]}]})).unwrap();
+    h.settle();
+    assert_eq!(attached(&h), [true, false], "the dragged end is free");
+    assert!(at_point(steel_beams(&h)[0].1[0], 40.0, 0.0), "the start stays attached");
+}
+
+/// Clicked lines and arcs give a beam each, or one beam bent along them all.
+#[test]
+fn clicking_sketch_curves_lays_steel_beams_along_them() {
+    for joined in [false, true] {
+        let mut h = crate::scenario::Harness::new();
+        beam_sketch(&mut h);
+        h.step(&json!({"start": "frame.beam"})).unwrap();
+        h.frames(3);
+        // The line nearer its start, then the arc at its middle.
+        h.step(&json!({"click": {"world": [-30, 0, 0]}})).unwrap();
+        h.frames(3);
+        let mid = 30.0 / 2f64.sqrt();
+        h.step(&json!({"click": {"world": [60.0 + mid, 30.0 - mid, 0]}})).unwrap();
+        h.frames(3);
+        let Some(crate::dialogs::Kind::SteelBeam(b)) = h.app.dialog.as_mut().map(|d| &mut d.kind) else { panic!("the dialog is open") };
+        let along = b.along.as_mut().expect("the beam runs along curves");
+        assert_eq!(along.curves.len(), 2);
+        along.joined = joined;
+        // A section small enough for the 30 mm bend.
+        b.size = "SHS 40x40x3.2".into();
+        b.depth = 0;
+        h.frames(2);
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
+        let beams: Vec<_> = steel_beams(&h).into_iter().map(|(_, ends)| ends).collect();
+        if joined {
+            assert!(beams.len() == 1 && at_point(beams[0][0], -60.0, 0.0) && at_point(beams[0][1], 90.0, 30.0), "{beams:?}");
+        } else {
+            assert!(beams.len() == 2 && at_point(beams[0][1], 60.0, 0.0) && at_point(beams[1][1], 90.0, 30.0), "{beams:?}");
+        }
+    }
+}
+
+/// The Axis Grid form makes the grid it shows, steel beams snap to its crossings, and Edit Feature
+/// gives the same grid back.
+#[test]
+fn steel_beams_snap_to_an_axis_grid_made_in_its_form() {
+    use crate::dialogs::Kind;
+    for magnetic in [true, false] {
+        let mut h = crate::scenario::Harness::new();
+        h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
+        h.settle();
+        h.step(&json!({"start": "frame.grid"})).unwrap();
+        h.frames(3);
+        let Some(Kind::AxisGrid(g)) = h.app.dialog.as_mut().map(|d| &mut d.kind) else { panic!("the grid's dialog") };
+        for (axis, places) in g.axes.iter_mut().zip(["-51 2*51", "0 33", "0"]) {
+            (axis.places, axis.before, axis.past) = (places.into(), "10 mm".into(), "10 mm".into());
+        }
+        g.magnetic = magnetic;
+        h.frames(2);
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
+        let grid = h.app.session.doc.features.last().unwrap().clone();
+        h.step(&json!({"start": "frame.beam"})).unwrap();
+        h.frames(3);
+        for at in [[-51, 33, 0], [51, 0, 0]] {
+            h.step(&json!({"click": {"world": at}})).unwrap();
+            h.frames(3);
+        }
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        let [start, end] = steel_beams(&h)[0].1;
+        assert!(at_point(start, -51.0, 33.0) && at_point(end, 51.0, 0.0), "{start:?} {end:?}");
+        let solidcraft_engine::doc::FeatureKind::SteelBeam { beam } = &h.app.session.doc.features.last().unwrap().kind else { panic!("a beam") };
+        assert_eq!([beam.start_at.is_some(), beam.end_at.is_some()], [magnetic; 2]);
+        let d = edit_dialog(&h.app, grid.id, None).unwrap();
+        for (id, p) in apply_commands(&h.app, &d).unwrap() {
+            h.app.run(&id, p).unwrap();
+        }
+        assert_eq!(h.app.session.doc.feature(grid.id).unwrap().kind, grid.kind);
+    }
+}
+
 /// Edit Feature fills the form from the beam and sends the same beam back.
 #[test]
 fn a_steel_beams_form_gives_back_the_beam_it_was_opened_on() {

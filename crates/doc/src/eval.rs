@@ -10543,6 +10543,11 @@ fn stored_placement_digest(doc: &Document, f: &Feature, st: Option<&ModelState>,
         FeatureKind::FrameMember { path_sketch: Some(p), .. } => {
             read_mapped_sketch(&mut reads, p.0);
         }
+        FeatureKind::SteelBeam { beam } => {
+            if let Some(along) = &beam.along {
+                read_mapped_sketch(&mut reads, along.sketch.0);
+            }
+        }
         FeatureKind::Loft { sections, rails, centerline, .. } => {
             for sec in sections {
                 read_mapped_sketch(&mut reads, sec.sketch.0);
@@ -11414,6 +11419,10 @@ fn stored_placement_digest(doc: &Document, f: &Feature, st: Option<&ModelState>,
     // ponytail: read as everything, so any placement change rebuilds it; collect the bodies and
     // sketches its pairs name if that shows in a large assembly.
     if matches!(&f.kind, FeatureKind::FrameMember { pairs, .. } if !pairs.is_empty()) {
+        reads.all = true;
+    }
+    // A steel beam's attached points are found as a pair's are.
+    if matches!(&f.kind, FeatureKind::SteelBeam { beam } if beam.start_at.is_some() || beam.end_at.is_some()) {
         reads.all = true;
     }
     // A trim's points and lines are found the same way, so they are read the same way.
@@ -38740,7 +38749,8 @@ fn eval_feature_kind(
         FeatureKind::FrameTrim { .. } => frame_member::trim(doc, vals, f, st, warning),
         FeatureKind::FrameCope { .. } => frame_member::cope(doc, f, st),
         FeatureKind::FramePlate { .. } => crate::frame_plate::evaluate(doc, vals, f, st),
-        FeatureKind::SteelBeam { beam } => crate::steel_beam::evaluate(beam, vals, f, st),
+        FeatureKind::SteelBeam { beam } => crate::steel_beam::evaluate(doc, vals, beam, f, st),
+        FeatureKind::AxisGrid { grid } => crate::axis_grid::evaluate(vals, grid, f, st),
         FeatureKind::BoundingSolid { bodies, body_features, margin, contents, margins } => {
             let m = val(vals, margin, Kind::Length)?;
             let side = |i: usize| margins.as_ref().and_then(|ms| ms.get(i)).map_or(Ok(m), |e| val(vals, e, Kind::Length));
@@ -39686,6 +39696,37 @@ fn construction_state<'a>(doc: &Document, st: &'a ModelState, comp: u64) -> Resu
         return Ok(std::borrow::Cow::Owned(designed_world_reusing(doc, st)?));
     }
     state_in_frame(doc, st, comp)
+}
+
+/// The point `def` gives, in the frame of `component`, whose feature is attached to it.
+pub(crate) fn attached_point(
+    doc: &Document,
+    vals: &BTreeMap<String, Value>,
+    component: u64,
+    st: &ModelState,
+    def: &crate::construct::PointDef,
+) -> Result<Vec3> {
+    // A sketch point of the feature's own component is in its frame already.
+    if let crate::construct::PointDef::At { point: crate::construct::GeoRef::SketchPoint { sketch, point } } = def
+        && doc.feature(*sketch).is_some_and(|s| s.component == component)
+        && doc.occurrences.is_empty()
+    {
+        return crate::construct::sketch_point_position(st, *sketch, point).ok_or_else(|| DocError::Unknown(format!("sketch point `{point}`")));
+    }
+    let st = construction_state(doc, st, component)?;
+    crate::construct::resolve_point(&crate::construct::Ctx { doc, vals, st: &st, depth: 0, component }, def)
+}
+
+/// Where the lines `at` of the axis grid `grid` cross, in the frame of `component`.
+pub(crate) fn attached_crossing(
+    doc: &Document,
+    vals: &BTreeMap<String, Value>,
+    component: u64,
+    st: &ModelState,
+    grid: crate::FeatureId,
+    at: [&str; 3],
+) -> Result<Vec3> {
+    crate::axis_grid::crossing(doc, vals, &*construction_state(doc, st, component)?, grid, at)
 }
 
 /// [`world_state_as_designed`] for [`construction_state`], placing again only the bodies its last

@@ -114,7 +114,7 @@ cope/export refuses them explicitly. An open-end hint or a display centreline is
 pristine stock. Saving, thinning and reopening a cache cannot restore a certificate for an
 ineligible source frame.
 
-The **Weldments** ribbon tab gathers the frame commands: New Sketch, Frame Member, End Cap,
+The **Weldments** ribbon tab (hidden until **+** after the tabs shows it) gathers the frame commands: New Sketch, Frame Member, End Cap,
 Mounting Plate, Gusset, Trim/Extend and Parameters. Like Sheet Metal it is always there, and it selects itself when a
 frame member, end cap, mounting plate or gusset is the selected body (or the last body of the active component).
 
@@ -564,9 +564,11 @@ A lost support produces an error rather than attaching to a nearby member. See t
 [Mounting Plate command guide](book/command-guides/frame.plate.md) for `frame.plate`,
 placement axes, expressions and hole-pattern limits.
 
-**Steel Beam** (STEELWORK › CREATE, `frame.beam`) needs no sketch: it lays one standard size between two points of its
-own, which are clicked and later dragged in the view. See the
-[Steel Beam command guide](book/command-guides/frame.beam.md).
+**Steel Beam** (STEELWORK › CREATE, `frame.beam`) needs no frame sketch: it lays one standard size between two points,
+which are clicked and later dragged in the view and can be attached to the model, or along sketch lines and
+arcs. See the
+[Steel Beam command guide](book/command-guides/frame.beam.md). **Axis Grid** (`frame.grid`) lays out the
+labelled axes and levels its points attach to: [Axis Grid command guide](book/command-guides/frame.grid.md).
 
 ## frame.member
 

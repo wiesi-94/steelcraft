@@ -306,6 +306,18 @@ pub(super) fn fixtures() -> Vec<(&'static str, Value)> {
             "steel_beam",
             json!({"type": "steel_beam", "beam": {"start": ["beam.x", "beam.y", "beam.z"], "end": [4000, "beam.end_y", 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam.diameter", "wall": "beam.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane": "left", "plane_offset": "beam.plane", "rotation": "front", "rotation_angle": "beam.angle", "depth": "middle", "depth_offset": "beam.depth"}, "start_offset": ["beam.sx", "beam.sy", "beam.sz"], "end_offset": ["beam.ex", "beam.ey", "beam.ez"]}}),
         ),
+        (
+            "steel_beam_attached",
+            json!({"type": "steel_beam", "beam": {"start": [0, 0, 0], "end": [4000, 0, 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam_at.diameter", "wall": "beam_at.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane_offset": "0", "rotation_angle": "0", "depth_offset": "0"}, "start_offset": ["0", "0", "0"], "end_offset": ["0", "0", "0"], "start_at": {"to": "point", "at": {"type": "sketch_point", "sketch": 1, "point": "p1"}}, "end_at": {"to": "grid", "grid": 7, "x": "2", "y": "A", "z": "+0"}}}),
+        ),
+        (
+            "steel_beam_along",
+            json!({"type": "steel_beam", "beam": {"start": [0, 0, 0], "end": [4000, 0, 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam_along.diameter", "wall": "beam_along.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane_offset": "0", "rotation_angle": "0", "depth_offset": "0"}, "start_offset": ["0", "0", "0"], "end_offset": ["0", "0", "0"], "along": {"sketch": 1, "curves": ["l1"]}}}),
+        ),
+        (
+            "axis_grid",
+            json!({"type": "axis_grid", "grid": {"origin": ["grid.x", "grid.y", "grid.z"], "x": {"places": "0 6000", "beyond": ["grid.x_before", "grid.x_past"]}, "y": {"places": "0", "beyond": ["grid.y_before", "grid.y_past"]}, "z": {"places": "0", "beyond": ["grid.z_before", "grid.z_past"]}, "color": [1, 2, 3], "magnetic": true}}),
+        ),
         ("emboss", json!({"type": "emboss", "sketch": 1, "profiles": {"type": "all"}, "depth": "emboss.depth"})),
         ("rib", json!({"type": "rib", "sketch": 1, "curves": ["l1"], "thickness": "rib.thickness", "depth": "rib.depth"})),
         ("replace_face", json!({"type": "replace_face", "faces": [o], "target": plane("replace_face")})),

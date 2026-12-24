@@ -27,6 +27,7 @@ pub mod ai_connect;
 pub(crate) mod also_export;
 pub use solidcraft_ui_kit::app_bar;
 pub(crate) mod assemble_snap;
+pub(crate) mod axis_grid_view;
 #[cfg(feature = "bench-support")]
 #[doc(hidden)]
 pub mod bench_support;
@@ -79,6 +80,7 @@ pub mod dialogs;
 pub mod dialogs_align;
 pub mod dialogs_appearance;
 pub mod dialogs_assembly;
+pub mod dialogs_axis_grid;
 pub mod dialogs_capture;
 pub mod dialogs_cell_grid;
 pub mod dialogs_combine;

@@ -1386,7 +1386,11 @@ pub fn view_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
         return solidcraft_engine::view::unmeshed_bounds(&app.session).unwrap_or(solidcraft_engine::geom::Aabb3::EMPTY);
     }
     let own = solidcraft_engine::view::bounds(&app.session).unwrap_or(solidcraft_engine::geom::Aabb3::EMPTY);
-    crate::edit_in_place::bounds(app).map_or(own, |context| if own.is_empty() { context } else { own.union(&context) })
+    [crate::edit_in_place::bounds(app), Some(crate::axis_grid_view::bounds(app))]
+        .into_iter()
+        .flatten()
+        .filter(|more| !more.is_empty())
+        .fold(own, |own, more| if own.is_empty() { more } else { own.union(&more) })
 }
 
 /// The middle of the shown bodies the view shows part of: what a cursor orbit begun over empty
@@ -6895,7 +6899,14 @@ fn construction_quads_in(shown: &ShownSession<'_>) -> Vec<(String, Option<u64>, 
 /// [`construction_quads`].
 fn construction_planes_where(shown: &ShownSession<'_>, keep: impl Fn(u64, &str) -> bool) -> Vec<(String, Option<u64>, Vec3, [Vec3; 4])> {
     let app = shown.app;
-    let planes: Vec<_> = solidcraft_engine::view::construction_planes(shown.get()).into_iter().filter(|(id, n, _)| keep(*id, n.as_str())).collect();
+    let planes: Vec<_> = solidcraft_engine::view::construction_planes(shown.get())
+        .into_iter()
+        // An axis grid's plane is not drawn: its lines are.
+        .filter(|(id, n, _)| {
+            keep(*id, n.as_str())
+                && !shown.get().doc.feature(*id).is_some_and(|f| matches!(f.kind, solidcraft_engine::doc::FeatureKind::AxisGrid { .. }))
+        })
+        .collect();
     if planes.is_empty() {
         return Vec::new();
     }
@@ -11834,6 +11845,14 @@ fn build_highlight_with_projection(app: &SolveApp, routes: &[(String, Vec<Vec3>)
                 s += dash * 1.6;
             }
         }
+        for (id, grid) in crate::axis_grid_view::shown(app, shown_session.get()) {
+            let on = sel.iter().any(|x| matches!(x, Sel::Feature { id: f } if *f == id)) || row_hovers_feature(app, "", Some(id));
+            let [r, g, b] = grid.color;
+            let col = c4(if on { t.sel_edge } else { crate::theme::model_color([r, g, b]) });
+            for line in grid.lines() {
+                reference_line(&mut sc, line.a.to_f32(), line.b.to_f32(), col, if on { 3.0 } else { 1.6 }, through);
+            }
+        }
         for (name, feature, p) in construction_points_in(&shown_session).into_iter().chain(hidden_construction.points) {
             // A component's origin point is drawn as the design Origin's dot (`points_2d`) not
             // a construction star; it stays pickable as a construction point.
@@ -15322,6 +15341,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::parts_library::paint_drop(&painter, at);
     }
     crate::insert_handles::show(app, ui, &proj, (mode.is_some() || primary_nav.is_some()).then_some(resp.id));
+    crate::axis_grid_view::labels(app, ui, &proj, crate::axis_grid_view::shown(app, ShownSession::new(app).get()));
     crate::steel_beam_handles::show(app, ui, &proj, (mode.is_some() || primary_nav.is_some()).then_some(resp.id));
     crate::sketch_transform_ui::refresh(app);
     crate::sketch_modify_ui::refresh_move(app);

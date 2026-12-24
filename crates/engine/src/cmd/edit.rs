@@ -5482,6 +5482,7 @@ fn redefine(s: &mut Session, p: &Value) -> Result<Value> {
                 | "frame.trim"
                 | "frame.cope"
                 | "frame.beam"
+                | "frame.grid"
                 | "frame.plate"
                 | "component.capture_position"
         );
@@ -6598,6 +6599,7 @@ fn redefine(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
+    trial.doc_mut().follow_grid_labels(id, &old.kind);
     trial.refresh();
     if let Some(res) = trial.model.result(id)
         && let Some(e) = res.error.clone()
