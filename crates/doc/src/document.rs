@@ -11493,19 +11493,36 @@ pub(crate) enum CopyMaterialSources<'a> {
 pub(crate) struct BodyCreators<'a> {
     features: &'a [Feature],
     has_occurrences: bool,
+    /// Whether the timeline makes a steel beam: without one, no body is looked up for its class or
+    /// grade.
+    has_steel_beams: bool,
     /// The index, built on the first lookup; `None` searches the timeline for each lookup.
     index: Option<std::cell::OnceCell<std::collections::HashMap<&'a str, (&'a Feature, usize)>>>,
+}
+
+fn has_steel_beams(doc: &Document) -> bool {
+    doc.lineage_features().iter().any(|f| matches!(f.kind, FeatureKind::SteelBeam { .. }))
 }
 
 impl<'a> BodyCreators<'a> {
     /// For a single lookup: the timeline is searched.
     pub(crate) fn search(doc: &'a Document) -> Self {
-        BodyCreators { features: doc.lineage_features(), has_occurrences: !doc.occurrences.is_empty(), index: None }
+        BodyCreators {
+            features: doc.lineage_features(),
+            has_occurrences: !doc.occurrences.is_empty(),
+            has_steel_beams: has_steel_beams(doc),
+            index: None,
+        }
     }
 
     /// For many lookups: the timeline is indexed on the first one.
     pub(crate) fn indexed(doc: &'a Document) -> Self {
-        BodyCreators { features: doc.lineage_features(), has_occurrences: !doc.occurrences.is_empty(), index: Some(std::cell::OnceCell::new()) }
+        BodyCreators {
+            features: doc.lineage_features(),
+            has_occurrences: !doc.occurrences.is_empty(),
+            has_steel_beams: has_steel_beams(doc),
+            index: Some(std::cell::OnceCell::new()),
+        }
     }
 
     /// The last active feature whose `body_names` holds `body`, and the first slot it has there.
@@ -11542,14 +11559,11 @@ impl<'a> BodyCreators<'a> {
         index.get(body).copied()
     }
 
-    /// The copy-lineage source(s) of `body` from the active feature that created it
-    /// (`Pattern`, `Mirror`, or `Move` with `copy: true`).
-    ///
-    /// A multi-seed `Pattern` with `join: true` (or `Mirror` with `combine: true`) splits
-    /// disconnected `lumps()` without a fixed per-seed slot layout in `body_names`; unmerged
-    /// lumps resolve unanimously when every seed carries the same material.
     /// The steel beam that made `body`, with the body's name as its feature stores it.
     pub(crate) fn steel_beam(&self, body: &str) -> Option<(&'a str, &'a crate::steel_beam::Beam)> {
+        if !self.has_steel_beams {
+            return None;
+        }
         let (f, slot) = self.find(body)?;
         let FeatureKind::SteelBeam { beam } = &f.kind else { return None };
         Some((f.body_names.get(slot)?.as_str(), beam))
@@ -11557,6 +11571,9 @@ impl<'a> BodyCreators<'a> {
 
     /// The look of the class of the steel beam `body` is, or is a copy of.
     pub(crate) fn class_look(&self, body: &str) -> Option<crate::appearance::Look> {
+        if !self.has_steel_beams {
+            return None;
+        }
         let mut name = body;
         // A chain of copies is followed back this far: longer ones show their material.
         for _ in 0..64 {
@@ -11569,6 +11586,12 @@ impl<'a> BodyCreators<'a> {
         None
     }
 
+    /// The copy-lineage source(s) of `body` from the active feature that created it
+    /// (`Pattern`, `Mirror`, or `Move` with `copy: true`).
+    ///
+    /// A multi-seed `Pattern` with `join: true` (or `Mirror` with `combine: true`) splits
+    /// disconnected `lumps()` without a fixed per-seed slot layout in `body_names`; unmerged
+    /// lumps resolve unanimously when every seed carries the same material.
     pub(crate) fn copy_material_sources(&self, body: &str) -> CopyMaterialSources<'a> {
         if body.is_empty() {
             return CopyMaterialSources::None;

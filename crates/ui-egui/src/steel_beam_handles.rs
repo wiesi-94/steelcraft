@@ -19,7 +19,7 @@ use crate::viewport::{Hit, Proj};
 /// A point's radius, in screen points.
 const RADIUS: f32 = 6.0;
 /// How near the pointer another beam's point is snapped to, in screen points.
-const SNAP: f32 = 10.0;
+const SNAP: f64 = 10.0;
 /// The view looks along the ground when the sine of its slope is under this.
 const FLAT_VIEW: f64 = 0.17;
 /// The most selected beams whose points are shown.
@@ -48,6 +48,12 @@ fn saved(app: &SolveApp, id: u64) -> Option<Beam> {
     Some(Beam::of_saved(app, beam, &crate::dialogs::feature_frame(&app.session, f.component)))
 }
 
+/// The feature that made `body`, from the world on screen: asked for every frame, so it must not
+/// place the design again while a joint is dragged.
+fn made_by(app: &SolveApp, body: &str) -> Option<u64> {
+    crate::open_meshing::shown_world(app).body(body).map(|b| b.feature)
+}
+
 /// The selected beams, while nothing else is going on in the view.
 fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
     if app.dialog.is_some() || app.tool.is_some() || app.session.active_sketch.is_some() {
@@ -56,7 +62,7 @@ fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
     let mut out: Vec<(u64, Beam)> = Vec::new();
     for sel in app.session.selection.iter().take(MAX_SHOWN) {
         let (Sel::Body { name } | Sel::Face { body: name, .. }) = sel else { continue };
-        if let Some(id) = crate::context_menu::body_feature(app, name)
+        if let Some(id) = made_by(app, name)
             && !out.iter().any(|(other, _)| *other == id)
             && let Some(beam) = saved(app, id)
         {
@@ -68,24 +74,20 @@ fn selected(app: &SolveApp) -> Vec<(u64, Beam)> {
 
 /// Another beam's point under the pointer, or a corner or sketch point; not one of beam `own`.
 fn snapped(app: &SolveApp, proj: &Proj, pos: Pos2, own: Option<u64>) -> Option<Vec3> {
-    let mut best: Option<(f32, Vec3)> = None;
+    let screen = |p: Pos2| [f64::from(p.x), f64::from(p.y)];
+    let mut points: Vec<([f64; 2], Vec3)> = Vec::new();
     for f in app.session.doc.features.iter().filter(|f| Some(f.id) != own && matches!(f.kind, FeatureKind::SteelBeam { .. })) {
         let Some(beam) = saved(app, f.id) else { continue };
         for at in [0, 1].into_iter().filter_map(|end| beam.point(app, end)) {
-            if let Some(d) = proj.to_screen(at).map(|s| s.distance(pos)).filter(|d| *d <= SNAP)
-                && best.is_none_or(|(b, _)| d < b)
-            {
-                best = Some((d, at));
-            }
+            points.extend(proj.to_screen(at).map(|s| (screen(s), at)));
         }
     }
-    if let Some((_, at)) = best {
-        return Some(at);
+    let near = cad_geom::dimension::nearest_within(points.iter().map(|(s, _)| *s), screen(pos), SNAP);
+    if let Some((_, at)) = near.and_then(|i| points.get(i)) {
+        return Some(*at);
     }
     crate::viewport::pick_all(app, proj, pos).into_iter().find_map(|hit| match hit {
-        Hit::Vertex { body, point } if !body.is_empty() && own.is_none_or(|id| crate::context_menu::body_feature(app, &body) != Some(id)) => {
-            Some(point)
-        }
+        Hit::Vertex { body, point } if !body.is_empty() && own.is_none_or(|id| made_by(app, &body) != Some(id)) => Some(point),
         Hit::SketchPoint { sketch, at, .. } => crate::canvas::profile_plane(app, sketch).map(|plane| plane.to_world(at)),
         _ => None,
     })
@@ -154,8 +156,7 @@ fn keep(app: &mut SolveApp, id: u64, end: usize, at: Vec3) {
 }
 
 fn colour(end: usize) -> Color32 {
-    let [r, g, b] = POINT_COLORS.get(end).copied().unwrap_or([255, 255, 255]);
-    Color32::from_rgb(r, g, b)
+    crate::theme::model_color(POINT_COLORS.get(end).copied().unwrap_or([255, 255, 255]))
 }
 
 /// Draws the points and runs a drag on them. `camera_drag`: the view is being navigated by the

@@ -38,7 +38,9 @@
     "ui.steel_beam.start_dz": "Start Dz",
     "ui.steel_beam.end_dx": "End Dx",
     "ui.steel_beam.end_dy": "End Dy",
-    "ui.steel_beam.end_dz": "End Dz"
+    "ui.steel_beam.end_dz": "End Dz",
+    "ui.heading_steelwork": "STEELWORK",
+    "ui.tab_steelwork": "Steelwork"
   },
   "ar": {
     "cmd.frame.beam": "عارضة فولاذية",
@@ -79,7 +81,9 @@
     "ui.steel_beam.start_dz": "Dz البداية",
     "ui.steel_beam.end_dx": "Dx النهاية",
     "ui.steel_beam.end_dy": "Dy النهاية",
-    "ui.steel_beam.end_dz": "Dz النهاية"
+    "ui.steel_beam.end_dz": "Dz النهاية",
+    "ui.heading_steelwork": "المنشآت الفولاذية",
+    "ui.tab_steelwork": "المنشآت الفولاذية"
   },
   "he": {
     "cmd.frame.beam": "קורת פלדה",
@@ -120,7 +124,9 @@
     "ui.steel_beam.start_dz": "Dz התחלה",
     "ui.steel_beam.end_dx": "Dx סוף",
     "ui.steel_beam.end_dy": "Dy סוף",
-    "ui.steel_beam.end_dz": "Dz סוף"
+    "ui.steel_beam.end_dz": "Dz סוף",
+    "ui.heading_steelwork": "קונסטרוקציות פלדה",
+    "ui.tab_steelwork": "קונסטרוקציות פלדה"
   },
   "ja": {
     "cmd.frame.beam": "鋼製梁",
@@ -161,7 +167,9 @@
     "ui.steel_beam.start_dz": "始点 Dz",
     "ui.steel_beam.end_dx": "終点 Dx",
     "ui.steel_beam.end_dy": "終点 Dy",
-    "ui.steel_beam.end_dz": "終点 Dz"
+    "ui.steel_beam.end_dz": "終点 Dz",
+    "ui.heading_steelwork": "鉄骨",
+    "ui.tab_steelwork": "鉄骨"
   },
   "vi": {
     "cmd.frame.beam": "Dầm thép",
@@ -202,7 +210,9 @@
     "ui.steel_beam.start_dz": "Dz đầu",
     "ui.steel_beam.end_dx": "Dx cuối",
     "ui.steel_beam.end_dy": "Dy cuối",
-    "ui.steel_beam.end_dz": "Dz cuối"
+    "ui.steel_beam.end_dz": "Dz cuối",
+    "ui.heading_steelwork": "KẾT CẤU THÉP",
+    "ui.tab_steelwork": "Kết Cấu Thép"
   },
   "zh": {
     "cmd.frame.beam": "钢梁",
@@ -243,10 +253,12 @@
     "ui.steel_beam.start_dz": "起点 Dz",
     "ui.steel_beam.end_dx": "终点 Dx",
     "ui.steel_beam.end_dy": "终点 Dy",
-    "ui.steel_beam.end_dz": "终点 Dz"
+    "ui.steel_beam.end_dz": "终点 Dz",
+    "ui.heading_steelwork": "钢结构",
+    "ui.tab_steelwork": "钢结构"
   },
   "de": {
-    "cmd.frame.beam": "Stahlträger",
+    "cmd.frame.beam": "Träger",
     "help.frame.beam": "Setzt ein einzelnes Stahlbauteil zwischen zwei Punkte, die Sie festlegen und später ziehen können, mit Normprofil und Stahlgüte. Für Träger, Stützen und Streben, die Sie einzeln setzen möchten, ohne zuerst eine Rahmenskizze zu zeichnen.",
     "feature_name.SteelBeam": "Stahlträger{number}",
     "ui.steel_beam_title": "STAHLTRÄGER",
@@ -284,7 +296,9 @@
     "ui.steel_beam.start_dz": "Anfang Dz",
     "ui.steel_beam.end_dx": "Ende Dx",
     "ui.steel_beam.end_dy": "Ende Dy",
-    "ui.steel_beam.end_dz": "Ende Dz"
+    "ui.steel_beam.end_dz": "Ende Dz",
+    "ui.heading_steelwork": "STAHLBAU",
+    "ui.tab_steelwork": "Stahlbau"
   },
   "ko": {
     "cmd.frame.beam": "강재 보",
@@ -325,6 +339,13 @@
     "ui.steel_beam.start_dz": "시작 Dz",
     "ui.steel_beam.end_dx": "끝 Dx",
     "ui.steel_beam.end_dy": "끝 Dy",
-    "ui.steel_beam.end_dz": "끝 Dz"
+    "ui.steel_beam.end_dz": "끝 Dz",
+    "ui.heading_steelwork": "철골 구조",
+    "ui.tab_steelwork": "철골 구조"
+  },
+  "fr": {
+    "cmd.frame.beam": "Poutre en acier",
+    "ui.heading_steelwork": "CONSTRUCTION MÉTALLIQUE",
+    "ui.tab_steelwork": "Construction métallique"
   }
 }

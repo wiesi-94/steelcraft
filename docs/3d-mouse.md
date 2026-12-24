@@ -260,7 +260,7 @@ The place ids are part of the protocol and stay when a tab is renamed or transla
 | Place | Id |
 |---|---|
 | Editing a sketch | `sketch` |
-| Ribbon tabs | `model`, `surface`, `assemble`, `insert`, `inspect`, `annotate`, `manage`, `view`, `sheetmetal`, `weldments` |
+| Ribbon tabs | `model`, `surface`, `assemble`, `insert`, `inspect`, `annotate`, `manage`, `view`, `sheetmetal`, `weldments`, `steelwork` |
 | Tabs a mode opens | `assemblemode` (Assemble mode), `form` (a form) |
 | Drawing tabs | `drawinglayout`, `drawingannotate`, `drawingparts`, `drawingreview` |
 | Render | `render` (the workspace and its tab) |

@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_PI_2;
 
-use cad_geom::bar_placement::{Lie, moved_end, section_shift};
+use cad_geom::bar_placement::{Lie, moved_end, run_direction, section_shift};
 use cad_values::{Plane, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use solidcraft_geom::prelude::*;
@@ -248,29 +248,26 @@ pub(crate) fn evaluate(beam: &Beam, vals: &BTreeMap<String, Value>, f: &Feature,
     let offset = |[x, y, z]: &[Expr; 3]| Ok::<_, DocError>(Vec3::new(length(x)?, length(y)?, length(z)?));
     let (start, end) = (crate::eval::point(vals, &beam.start)?, crate::eval::point(vals, &beam.end)?);
     let line = end - start;
-    if line.len() < MIN_LENGTH {
-        return Err(invalid("the beam's start and end points are the same"));
-    }
+    let along = run_direction(line, line, MIN_LENGTH).ok_or_else(|| invalid("the beam's start and end points are the same"))?;
     let up_axis = UpAxis::default();
-    let axes = |d: Vec3| {
-        let (left, up) = member_axes(d, 0.0, up_axis)?;
-        Some([d.normalized()?, left, up])
+    let axes = |along: Vec3| {
+        let (left, up) = member_axes(along, 0.0, up_axis).ok_or_else(|| invalid("the beam has no direction"))?;
+        Ok::<_, DocError>([along, left, up])
     };
-    let frame = axes(line).ok_or_else(|| invalid("the beam has no direction"))?;
+    let frame = axes(along)?;
     let (from, to) = (moved_end(start, frame, offset(&beam.start_offset)?), moved_end(end, frame, offset(&beam.end_offset)?));
     let run = to - from;
-    if run.dot(line) <= 0.0 || run.len() < MIN_LENGTH {
-        return Err(invalid("the end offsets leave no beam"));
-    }
+    let along = run_direction(line, run, MIN_LENGTH).ok_or_else(|| invalid("the end offsets leave no beam"))?;
     if run.len() > MAX_LENGTH {
         return Err(invalid("a beam must be at most 1e6 mm long"));
     }
-    let [_, left, up] = axes(run).ok_or_else(|| invalid("the beam has no direction"))?;
+    let [_, left, up] = axes(along)?;
     let section = beam.profile.resolve(|_, e, kind| crate::eval::val(vals, e, kind))?.region()?;
     let turned = placed(&section, Vec2::ZERO, Vec2::ZERO, beam.position.rotation.angle() + turn);
     let (low, high) = profile_bounds(std::slice::from_ref(&turned)).ok_or_else(|| invalid("the beam's profile is empty"))?;
     let position = &beam.position;
-    let by = section_shift(low, high, (position.plane.lie(), length(&position.plane_offset)?), (position.depth.lie(), length(&position.depth_offset)?));
+    let by =
+        section_shift(low, high, (position.plane.lie(), length(&position.plane_offset)?), (position.depth.lie(), length(&position.depth_offset)?));
     let region = placed(&turned, Vec2::ZERO, by, 0.0);
     let plane = Plane::new(from, left, up).ok_or_else(|| invalid("the beam's section plane is degenerate"))?;
     let mut bodies = solidcraft_kernel::extrude(&plane, &[region], 0.0, run.len())?;

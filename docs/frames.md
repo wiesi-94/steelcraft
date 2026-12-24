@@ -562,7 +562,7 @@ A lost support produces an error rather than attaching to a nearby member. See t
 [Mounting Plate command guide](book/command-guides/frame.plate.md) for `frame.plate`,
 placement axes, expressions and hole-pattern limits.
 
-**Steel Beam** (`frame.beam`) needs no sketch: it lays one standard size between two points of its
+**Steel Beam** (STEELWORK › CREATE, `frame.beam`) needs no sketch: it lays one standard size between two points of its
 own, which are clicked and later dragged in the view. See the
 [Steel Beam command guide](book/command-guides/frame.beam.md).
 

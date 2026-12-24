@@ -163,6 +163,7 @@ frame_trim
   remap_refs: members[0].feature, to[0].member.feature, to[1].plane.base.base.feature
 frame_plate
   remap_refs: member.feature, plane.base.base.feature
+steel_beam
 emboss
   sketches: [1]
   remap_refs: sketch, target_features[0]

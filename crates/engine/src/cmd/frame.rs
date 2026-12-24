@@ -102,7 +102,7 @@ pub static COMMANDS: &[CommandSpec] = &[
         ". Returns the feature and the bodies it changed"
     )),
     CommandSpec::new("frame.beam", "Steel Beam", crate::checked!("frame.beam", beam::beam))
-        .at("WELDMENTS", "CREATE")
+        .at("STEELWORK", "CREATE")
         .icon("steel_beam")
         .enabled(not_in_sketch)
         .contract(&BEAM_CONTRACT)

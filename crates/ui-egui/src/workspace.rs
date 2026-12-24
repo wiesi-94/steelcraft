@@ -417,6 +417,7 @@ pub const TAB_ACCENTS: TabTable = TabTable::new(&[
     tab_style("FORM", AccentRamp::Form, Some("form")),
     tab_style("SHEET METAL", AccentRamp::Sheet, None),
     tab_style("WELDMENTS", AccentRamp::Main, None),
+    tab_style("STEELWORK", AccentRamp::Main, None),
     tab_style("ASSEMBLE", AccentRamp::Main, None),
     tab_style(ASSEMBLE_MODE_TAB, AccentRamp::Main, None),
     tab_style("INSERT", AccentRamp::Main, None),
@@ -785,22 +786,31 @@ pub fn sheet_body(app: &crate::SolveApp) -> Option<String> {
     state.surface_sheets.iter().any(|s| s.body == body).then(|| body.to_string())
 }
 
-/// The active body when a Frame Member feature made it.
-pub fn frame_body(app: &crate::SolveApp) -> Option<String> {
+/// The active body when the feature that made it is one `made_by` accepts.
+fn active_body_from(app: &crate::SolveApp, made_by: impl Fn(&FeatureKind) -> bool) -> Option<String> {
     let state = app.session.model.state();
     let name = active_body(app, &state)?;
     let body = state.bodies.iter().find(|b| b.name == name)?;
-    let made_by = app.session.doc.feature(body.feature)?;
-    matches!(
-        made_by.kind,
-        FeatureKind::FrameMember { .. }
-            | FeatureKind::FrameEndCap { .. }
-            | FeatureKind::FramePlate { .. }
-            | FeatureKind::SteelBeam { .. }
-            | FeatureKind::FrameEndPlate { .. }
-            | FeatureKind::FrameGusset { .. }
-    )
-    .then(|| body.name.clone())
+    made_by(&app.session.doc.feature(body.feature)?.kind).then(|| body.name.clone())
+}
+
+/// The active body when a Steel Beam feature made it.
+pub fn steel_body(app: &crate::SolveApp) -> Option<String> {
+    active_body_from(app, |kind| matches!(kind, FeatureKind::SteelBeam { .. }))
+}
+
+/// The active body when a Frame Member feature made it.
+pub fn frame_body(app: &crate::SolveApp) -> Option<String> {
+    active_body_from(app, |kind| {
+        matches!(
+            kind,
+            FeatureKind::FrameMember { .. }
+                | FeatureKind::FrameEndCap { .. }
+                | FeatureKind::FramePlate { .. }
+                | FeatureKind::FrameEndPlate { .. }
+                | FeatureKind::FrameGusset { .. }
+        )
+    })
 }
 
 /// The design tabs following the general-purpose tabs in the ribbon.
@@ -809,8 +819,11 @@ pub struct SpecialtyTab {
     pub icon: &'static str,
 }
 
-pub const SPECIALTY_TABS: &[SpecialtyTab] =
-    &[SpecialtyTab { tab: "SHEET METAL", icon: "sheet" }, SpecialtyTab { tab: "WELDMENTS", icon: "frame_member" }];
+pub const SPECIALTY_TABS: &[SpecialtyTab] = &[
+    SpecialtyTab { tab: "SHEET METAL", icon: "sheet" },
+    SpecialtyTab { tab: "WELDMENTS", icon: "frame_member" },
+    SpecialtyTab { tab: "STEELWORK", icon: "steel_beam" },
+];
 
 /// A tab's row in the toolbar menu: the icon of the command that leads the tab (Model › Create ›
 /// Extrude, Inspect › Measure, View › Views and so on).
@@ -914,9 +927,9 @@ pub fn starts_a_sketch(app: &crate::SolveApp, id: &str) -> bool {
             .is_some_and(|(tab, panel)| tab == "SKETCH" && matches!(panel, "CREATE" | "REFERENCE"))
 }
 
-/// Select contextual tabs on entry (or a different sheet body or frame member), allowing the
+/// Select contextual tabs on entry (or a different sheet body, frame member or steel beam), allowing the
 /// other tabs to remain usable for the rest of that context. Sketch takes precedence over sheet
-/// metal, and sheet metal over weldments.
+/// metal, sheet metal over weldments, and weldments over steelwork.
 pub fn sync_context(app: &mut crate::SolveApp) {
     // A plugin workspace owns the ribbon while it is shown.
     if crate::plugin_workspaces::active_id(app).is_some() {
@@ -948,7 +961,8 @@ pub fn sync_context(app: &mut crate::SolveApp) {
     let context = crate::environment::open(app)
         .and_then(|env| env.context(app))
         .or_else(|| sheet_body(app).map(|body| format!("sheet:{body}")))
-        .or_else(|| frame_body(app).map(|body| format!("frame:{body}")));
+        .or_else(|| frame_body(app).map(|body| format!("frame:{body}")))
+        .or_else(|| steel_body(app).map(|body| format!("steel:{body}")));
     if app.ui.ribbon_context != context {
         // Each contextual environment (a sketch, Assemble mode) opens its own tab, and leaving
         // goes back to the tab it was started from (#3250). One follows another without changing it.
@@ -971,6 +985,8 @@ pub fn sync_context(app: &mut crate::SolveApp) {
             visible_tabs(app).into_iter().find(|t| t == &back).unwrap_or_else(|| home_tab(app))
         } else if context.as_deref().is_some_and(|c| c.starts_with("frame:")) {
             "WELDMENTS"
+        } else if context.as_deref().is_some_and(|c| c.starts_with("steel:")) {
+            "STEELWORK"
         } else if context.is_some() {
             "SHEET METAL"
         } else {
@@ -2094,8 +2110,8 @@ mod tests {
     fn contextual_tabs_follow_the_active_body_and_allow_other_tabs() {
         let mut h = crate::scenario::Harness::new();
         let mut fresh = TABS.to_vec();
-        fresh.extend(["SHEET METAL", "WELDMENTS"]);
-        assert_eq!(visible_tabs(&h.app), fresh, "SHEET METAL and WELDMENTS are reachable before any sheet body or member exists");
+        fresh.extend(["SHEET METAL", "WELDMENTS", "STEELWORK"]);
+        assert_eq!(visible_tabs(&h.app), fresh, "the specialty tabs are reachable before any sheet body, member or beam exists");
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         assert_eq!(h.app.ui.tab, "SKETCH");
         h.app.run("sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[40,30]})).unwrap();
@@ -2161,7 +2177,7 @@ mod tests {
         let specs = solidcraft_engine_app::command_specs();
         assert_eq!(panels("WELDMENTS"), ["SKETCH", "CREATE", "MODIFY", "CONFIGURE"]);
         let (create, n) = layout("WELDMENTS", "CREATE", &specs).unwrap();
-        assert_eq!(create.iter().take(n).map(|c| c.id).collect::<Vec<_>>(), ["frame.beam", "frame.member", "weld.create", "frame.end_cap", "frame.plate"]);
+        assert_eq!(create.iter().take(n).map(|c| c.id).collect::<Vec<_>>(), ["frame.member", "weld.create", "frame.end_cap", "frame.plate"]);
         assert!(!panel_ids("MODEL", &specs).contains(&"frame.member"), "Frame Member's home is Weldments");
 
         let mut h = crate::scenario::Harness::new();
@@ -2195,6 +2211,30 @@ mod tests {
         h.app.run("select.set", json!({"items":[{"type":"body","name":"Rail (2)"}]})).unwrap();
         sync_context(&mut h.app);
         assert_eq!(h.app.ui.tab, "WELDMENTS");
+    }
+
+    /// Steelwork is there in a fresh document with Steel Beam as its one button, and selects itself
+    /// while a beam is the active body.
+    #[test]
+    fn steelwork_tab_holds_steel_beam_and_follows_a_beam_body() {
+        let specs = solidcraft_engine_app::command_specs();
+        assert_eq!(panels("STEELWORK"), ["CREATE"]);
+        let (create, n) = layout("STEELWORK", "CREATE", &specs).unwrap();
+        assert_eq!((create.iter().map(|c| c.id).collect::<Vec<_>>(), n), (vec!["frame.beam"], 1));
+
+        let mut h = crate::scenario::Harness::new();
+        h.step(&json!({"click":{"handle":"tab:STEELWORK"}})).unwrap();
+        h.frames(2);
+        h.step(&json!({"click":{"handle":"button:frame.beam"}})).unwrap();
+        assert!(matches!(h.app.dialog.as_ref().map(|d| &d.kind), Some(crate::dialogs::Kind::SteelBeam(_))));
+        assert_eq!(h.app.ui.tab, "STEELWORK", "Steel Beam opens from the tab without leaving it");
+        h.step(&json!({"key":"Escape"})).unwrap();
+
+        h.app.ui.tab = "INSPECT".into();
+        h.app.run("frame.beam", json!({"start":[0,0,0], "end":[1000,0,0], "profile":{"size":"IPE 200"}})).unwrap();
+        assert!(steel_body(&h.app).is_some() && frame_body(&h.app).is_none());
+        assert_eq!(h.app.ui.tab, "STEELWORK", "a new beam selects the tab");
+        assert!(!crate::toolbar::contextual_tab(&h.app, "STEELWORK"), "it keeps the ordinary tab look");
     }
 
     /// Tabs show until the person hides them, from the same menu and Settings, down
@@ -2292,7 +2332,7 @@ mod tests {
         let rows: Vec<_> = crate::toolbar_custom::toolbar_items(&h.app).into_iter().filter(|i| i.id == "ui.toolbarTab").collect();
         assert_eq!(
             rows.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(),
-            ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Sheet Metal", "Weldments"]
+            ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Sheet Metal", "Weldments", "Steelwork"]
         );
         assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
         h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();

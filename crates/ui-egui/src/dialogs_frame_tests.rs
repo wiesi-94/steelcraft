@@ -4084,7 +4084,7 @@ fn a_steel_beams_form_gives_back_the_beam_it_was_opened_on() {
     });
     let mut app = app_with(&[("frame.beam", params)]);
     let f = app.session.doc.features.last().unwrap().clone();
-    let d = edit_dialog(&app, f.id).expect("a dialog");
+    let d = edit_dialog(&app, f.id, None).unwrap();
     for (id, p) in apply_commands(&app, &d).unwrap() {
         app.run(&id, p).unwrap();
     }

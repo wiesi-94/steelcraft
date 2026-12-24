@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::cargo;
 
 /// Toolbar tabs in toolbar order; commands not on the toolbar come last, grouped by id prefix.
-const TABS: &[&str] = &["SOLID", "SKETCH", "SURFACE", "SHEET METAL", "WELDMENTS", "PLASTIC"];
+const TABS: &[&str] = &["SOLID", "SKETCH", "SURFACE", "SHEET METAL", "WELDMENTS", "STEELWORK", "PLASTIC"];
 const SNAPSHOT_SIZE: (&str, &str) = ("960", "600");
 /// App screenshots the book shows, copied from `docs/screenshots/` into `src/generated/`.
 const SCREENSHOTS: &[&str] = &[

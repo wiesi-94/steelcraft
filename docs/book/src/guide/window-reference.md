@@ -71,7 +71,7 @@ button to insert before it. Buttons can also move between panels, and the layout
 
 Click the **+** after the tabs, right-click a tab or empty toolbar space, or use
 **Preferences > Layout > Toolbar tabs** to hide or restore tabs. Every existing tab,
-including Sheet Metal and Weldments, stays visible by default. Tabs you hide stay hidden in every
+including Sheet Metal, Weldments and Steelwork, stays visible by default. Tabs you hide stay hidden in every
 design until you show them again. Hidden tabs keep
 their customised buttons, commands in search and shortcuts; with all tabs hidden, **+** remains.
 

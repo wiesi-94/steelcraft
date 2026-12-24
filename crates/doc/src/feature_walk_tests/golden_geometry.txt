@@ -171,6 +171,9 @@ frame_trim
   moves: to[1].plane.axis_dir[0], to[1].plane.axis_dir[1], to[1].plane.axis_origin[0], to[1].plane.axis_origin[1], to[1].plane.axis_origin[2]
 frame_plate
   moves: plane.axis_dir[0], plane.axis_dir[1], plane.axis_origin[0], plane.axis_origin[1], plane.axis_origin[2]
+steel_beam
+  moves: beam.end[0], beam.end[1], beam.end[2], beam.start[0], beam.start[1], beam.start[2]
+  placement: 4000, beam.end_y, 0
 emboss
   face points: [5, 5.5, 5.25]
   profiles: 1 all

@@ -4,7 +4,7 @@
 for a beam, column or brace that you want to place by itself, without drawing a
 frame sketch first. It does not cut, join or connect the member to its neighbours.
 
-Start **Steel Beam**, click the start point and then the end point. The start point
+Start **Steelwork > Create > Steel Beam**, click the start point and then the end point. The start point
 is shown in yellow and the end point in pink; drag either one to move that end.
 Under **General**, give the beam a name and choose its catalogue profile, steel
 grade, finish and class. Edit Feature restores these values.
