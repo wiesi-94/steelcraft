@@ -472,10 +472,11 @@ pub const SECTIONS: &[Section] = &[
         tab: "WELDMENTS",
         panel: "CREATE",
         promoted: 4,
-        ids: &["frame.member", "weld.create", "frame.end_cap", "frame.plate", "frame.beam", "frame.end_plate", "frame.gusset"],
+        ids: &["frame.member", "weld.create", "frame.end_cap", "frame.plate", "frame.end_plate", "frame.gusset"],
     },
     Section { tab: "WELDMENTS", panel: "MODIFY", promoted: 1, ids: &["frame.rotate_member", "frame.trim"] },
     Section { tab: "WELDMENTS", panel: "CONFIGURE", promoted: 2, ids: CONFIGURE },
+    Section { tab: "STEELWORK", panel: "CREATE", promoted: 1, ids: &["frame.beam"] },
 ];
 
 const LEGACY_SURFACE_CREATE: Section =
@@ -698,6 +699,7 @@ pub const PLACEMENTS: &[(&str, &str, &str, &str)] = &[
     ("SHEET METAL", "MODIFY", "SHEET METAL", "FLAT"),
     ("WELDMENTS", "CREATE", "WELDMENTS", "CREATE"),
     ("WELDMENTS", "MODIFY", "WELDMENTS", "MODIFY"),
+    ("STEELWORK", "CREATE", "STEELWORK", "CREATE"),
     ("PLASTIC", "CREATE", "MODEL", "CREATE"),
     ("PLASTIC", "SETUP", "MANAGE", "RULES"),
     ("MESH", "MODIFY", "INSERT", "FILES"),
