@@ -27,6 +27,5 @@ its lines and level, not their numbers, so it stays on its axis when you change 
 spacing or insert a line. When you only rename lines, the beams follow the new names.
 If its line is deleted, the beam reports it.
 
-The grid's eye in the browser's Construction folder hides it, and a sketch can be
-placed on its plane at the origin. Radial grids, turned grids and single lines added
+The grid's eye in the browser's Construction folder hides it. Radial grids, turned grids and single lines added
 between others are not available yet.

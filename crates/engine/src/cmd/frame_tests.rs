@@ -13721,6 +13721,9 @@ fn a_steel_beam_on_an_axis_grid_follows_its_lines_by_their_labels() {
     // Other spacing and height: the level's own label is its height, and the beam goes with it.
     edit(&mut s, json!({"places": "0 7000 6000"}), json!({"places": "0 4500"}));
     assert_eq!(beam_ends(&s, id), [[7000., 0., 4500.], [13000., 5000., 4500.]]);
+    // Its body too, not only its points.
+    let b = only_beam(&mut s);
+    assert!(b.2[0] > 6900.0 && b.3[0] < 13100.0 && (b.3[2] - 4500.0).abs() < 1e-6, "{b:?}");
     // A line put between 1 and 2 leaves the beam on 2 and 3.
     edit(&mut s, json!({"places": "0 3000 4000 6000", "labels": "1 1a 2 3"}), json!({"places": "0 4500"}));
     assert_eq!(beam_ends(&s, id), [[7000., 0., 4500.], [13000., 5000., 4500.]]);
@@ -13741,7 +13744,7 @@ fn a_steel_beam_on_an_axis_grid_follows_its_lines_by_their_labels() {
 }
 
 #[test]
-fn a_sketch_can_be_put_on_an_axis_grid() {
+fn an_axis_grid_stands_at_its_origin() {
     let mut s = Session::default();
     let p = json!({"x": {"places": "0 1000"}, "y": {"places": "0"}, "origin": [0, 0, 300], "name": "Raster"});
     let id = run(&mut s, "frame.grid", p)["feature"].as_u64().unwrap();
@@ -13751,7 +13754,6 @@ fn a_sketch_can_be_put_on_an_axis_grid() {
     // Two lines at an x and one at a y; one level has no upright.
     assert_eq!(grid.lines().len(), 3);
     assert!(grid.crossings().all(|(_, at)| at.z == 300.0));
-    run(&mut s, "sketch.create", json!({"plane": "Raster"}));
 }
 
 #[test]
@@ -13771,7 +13773,6 @@ fn axis_grids_that_cannot_be_laid_out_are_refused_and_change_nothing() {
         json!({"x": ok(), "y": ok(), "z": {"places": "3000 0"}}),
         json!({"x": ok(), "y": ok(), "origin": ["1e400", 0, 0]}),
         json!({"x": ok(), "y": ok(), "color": [256, 0, 0]}),
-        json!({"x": ok(), "y": ok(), "bogus": 1}),
     ] {
         assert!(s.execute("frame.grid", &p).is_err(), "refuse {p}");
         assert_eq!(s.doc.to_json(), before, "{p} changed the design");

@@ -7139,6 +7139,10 @@ fn construct_digest(
             }
             named = true;
             c.name.hash(&mut h);
+            // The model holds only where an axis grid stands: its lines are in its definition.
+            if matches!(c.kind, FeatureKind::AxisGrid { .. }) {
+                fingerprint(doc, 0, c, vals, false, &digests.texts_only()).hash(&mut h);
+            }
             match st.map(|st| st.construct.iter().filter(|x| x.feature == c.id).collect::<Vec<_>>()).filter(|v| !v.is_empty()) {
                 // Evaluated already: as it came out (it may stand on faces and edges).
                 Some(done) => serde_json::to_string(&done).unwrap_or_default().hash(&mut h),
