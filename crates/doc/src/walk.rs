@@ -90,6 +90,7 @@ impl Walk for crate::PatternMember {
     }
 }
 impl Walk for u32 {}
+impl Walk for u8 {}
 impl Walk for crate::newer_file::RawFeature {}
 impl<T: Walk> Walk for Box<T> {
     fn walk_exprs<'a>(&'a self, f: &mut dyn FnMut(ExprItem<'a>)) {

@@ -72,7 +72,38 @@ pub(super) fn fixtures() -> Vec<(&'static str, Value)> {
             json!({"type":"surface_tspline","definition":{
                 "placement":{"origin":[2,3,4],"axes":[[1,0,0],[0,1,0],[0,0,1]]},
                 "degree":[1,1],"s":[0,1],"t":[0,1],"runs":[{"column":[0,0,1]},{"column":[1,0,1]},{"row":[0,0,1]},{"row":[1,0,1]}],
-                "points":[[0,0,0],[10,0,0],[0,10,0],[10,10,0]],"weights":[1,1,1,1]}}),
+                "points":[[0,0,0],[10,0,0],[0,10,0],[10,10,0]],"weights":[1,1,1,1]},
+                "attached":[{"side":"t0","body":"B","edges":[[5,0,0]],"order":"g1","pins":[{"edge":[5,0,0],"face":[5,-1,0]}]}]}),
+        ),
+        (
+            "surface_tspline_curves",
+            json!({"type":"surface_tspline","definition":{
+                "placement":{"origin":[2,3,4],"axes":[[1,0,0],[0,1,0],[0,0,1]]},
+                "degree":[1,1],"s":[0,1],"t":[0,1],"runs":[{"column":[0,0,1]},{"column":[1,0,1]},{"row":[0,0,1]},{"row":[1,0,1]}],
+                "points":[[0,0,0],[10,0,0],[0,10,0],[10,10,0]],"weights":[1,1,1,1]},
+                "attached":[{"side":"t1","curves":[{"sketch":1,"curve":"w1"}],"order":"g0"}]}),
+        ),
+        // A filled opening joined to its body: its rim's body, edges, own orders and marks.
+        (
+            "surface_tspline_fill",
+            json!({"type":"surface_tspline","definition":{
+                "placement":{"origin":[2,3,4],"axes":[[1,0,0],[0,1,0],[0,0,1]]},
+                "degree":[1,1],"s":[0,1],"t":[0,1],"runs":[{"column":[0,0,1]},{"column":[1,0,1]},{"row":[0,0,1]},{"row":[1,0,1]}],
+                "points":[[0,0,0],[10,0,0],[0,10,0],[10,10,0]],"weights":[1,1,1,1]},
+                "sewn":{"body":"B"},
+                "start":{"kind":"fill","spans":1,"offsets":[[0,0,1]],"rim":{"body":"B","edges":[[5,0,0],[5,10,0]],"order":"g1",
+                    "edge_orders":[{"edge":[5,0,0],"order":"g0"}],"corners":[{"at":[0,0,0],"as":"corner"}]}}}),
+        ),
+        // A replaced face: the face it takes the place of, and an edge with its own order. The
+        // offsets are displacements in the definition's frame, which its placement carries.
+        (
+            "surface_tspline_replace",
+            json!({"type":"surface_tspline","definition":{
+                "placement":{"origin":[2,3,4],"axes":[[1,0,0],[0,1,0],[0,0,1]]},
+                "degree":[1,1],"s":[0,1],"t":[0,1],"runs":[{"column":[0,0,1]},{"column":[1,0,1]},{"row":[0,0,1]},{"row":[1,0,1]}],
+                "points":[[0,0,0],[10,0,0],[0,10,0],[10,10,0]],"weights":[1,1,1,1]},
+                "sewn":{"body":"B","face":{"name":"F1:top","at":[5,5,0]}},
+                "start":{"kind":"replace","spans":1,"offsets":[[0,0,1]],"order":"g0","edge_orders":[{"edge":[5,0,0],"order":"g1"}]}}),
         ),
         (
             "dogbone",
@@ -274,6 +305,18 @@ pub(super) fn fixtures() -> Vec<(&'static str, Value)> {
         (
             "steel_beam",
             json!({"type": "steel_beam", "beam": {"start": ["beam.x", "beam.y", "beam.z"], "end": [4000, "beam.end_y", 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam.diameter", "wall": "beam.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane": "left", "plane_offset": "beam.plane", "rotation": "front", "rotation_angle": "beam.angle", "depth": "middle", "depth_offset": "beam.depth"}, "start_offset": ["beam.sx", "beam.sy", "beam.sz"], "end_offset": ["beam.ex", "beam.ey", "beam.ez"]}}),
+        ),
+        (
+            "steel_beam_attached",
+            json!({"type": "steel_beam", "beam": {"start": [0, 0, 0], "end": [4000, 0, 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam_at.diameter", "wall": "beam_at.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane_offset": "0", "rotation_angle": "0", "depth_offset": "0"}, "start_offset": ["0", "0", "0"], "end_offset": ["0", "0", "0"], "start_at": {"to": "point", "at": {"type": "sketch_point", "sketch": 1, "point": "p1"}}, "end_at": {"to": "grid", "grid": 7, "x": "2", "y": "A", "z": "+0"}}}),
+        ),
+        (
+            "steel_beam_along",
+            json!({"type": "steel_beam", "beam": {"start": [0, 0, 0], "end": [4000, 0, 0], "name": "BEAM", "profile": {"kind": "round_tube", "diameter": "beam_along.diameter", "wall": "beam_along.wall"}, "material": "S235JR", "class": 3, "part": {"prefix": "w", "start": 1}, "assembly": {"prefix": "B", "start": 1}, "position": {"plane_offset": "0", "rotation_angle": "0", "depth_offset": "0"}, "start_offset": ["0", "0", "0"], "end_offset": ["0", "0", "0"], "along": {"sketch": 1, "curves": ["l1"]}}}),
+        ),
+        (
+            "axis_grid",
+            json!({"type": "axis_grid", "grid": {"origin": ["grid.x", "grid.y", "grid.z"], "x": {"places": "0 6000", "beyond": ["grid.x_before", "grid.x_past"]}, "y": {"places": "0", "beyond": ["grid.y_before", "grid.y_past"]}, "z": {"places": "0", "beyond": ["grid.z_before", "grid.z_past"]}, "color": [1, 2, 3], "magnetic": true}}),
         ),
         ("emboss", json!({"type": "emboss", "sketch": 1, "profiles": {"type": "all"}, "depth": "emboss.depth"})),
         ("rib", json!({"type": "rib", "sketch": 1, "curves": ["l1"], "thickness": "rib.thickness", "depth": "rib.depth"})),

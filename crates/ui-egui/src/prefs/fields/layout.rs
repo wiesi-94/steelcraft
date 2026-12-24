@@ -83,8 +83,9 @@ macro_rules! layout_preferences {
             /// behind a card with the file's progress and Cancel, as it always did. Off (the default): the
             /// operation is a row of the operations panel and the design stays usable meanwhile.
             file_operations_wait: bool = false, PAGE_LAYOUT;
-            /// Toolbar tabs hidden by the person. An empty list keeps every existing tab visible.
-            hidden_toolbar_tabs: Vec<String> = Vec::new(), PAGE_LAYOUT;
+            /// Toolbar tabs hidden. Weldments is until the person shows it: Steelwork makes beams.
+            /// An empty list keeps every existing tab visible.
+            hidden_toolbar_tabs: Vec<String> = vec!["WELDMENTS".into()], PAGE_LAYOUT;
             /// On, the History bar folds long runs of one component's features into chips and starts
             /// feature folders folded, and a STEP insert that brings more than one item goes into a
             /// `Group #N` folder (#8885). Off, the default, shows each feature, starts folders open and

@@ -4,7 +4,9 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use solidcraft_doc::steel_beam::{AtDepth, OnPlane, Turn};
 
+use super::edit::FeatureRef;
 use super::frame::ProfileParam;
+use super::types::{GeoRefParam, SketchRef};
 use super::{AngleExpr, FeatureCommon, LengthExpr, PointExpr3, feature_common, present};
 
 /// Which side of the line the section is on, seen along the beam.
@@ -70,15 +72,67 @@ impl From<DepthSide> for AtDepth {
     }
 }
 
-/// Create a steel beam between two points. The beam runs along its own x from start to end; its
+/// What a point of the beam is attached to and follows: `point`, or where the two of `crossing`
+/// cross.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum AttachParam {
+    /// A sketch point, a corner of a body, a construction point or the origin.
+    Point(GeoRefParam),
+    /// Two straight sketch lines or edges.
+    Crossing([GeoRefParam; 2]),
+    /// Where two lines of an axis grid cross on one of its levels.
+    Grid(GridPointParam),
+}
+
+/// A crossing of an axis grid, by its lines' labels.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GridPointParam {
+    /// The Axis Grid feature, by id or name.
+    pub grid: FeatureRef,
+    /// The label of the line across x.
+    pub x: String,
+    /// The label of the line across y.
+    pub y: String,
+    /// The label of the level.
+    pub z: String,
+}
+
+/// The sketch lines and arcs a beam runs along as one piece.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AlongParam {
+    /// The sketch, by id or name.
+    pub sketch: SketchRef,
+    /// The lines and arcs by id, in order along the beam; each runs on smoothly from the last.
+    #[schemars(length(min = 1, max = 1000))]
+    pub curves: Vec<String>,
+    /// True: the beam starts where the curves end.
+    #[serde(default)]
+    pub reversed: bool,
+}
+
+/// Create a steel beam between two points, or along sketch lines and arcs. The beam runs along its own x from start to end; its
 /// y is to the left and its z up.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct BeamParams {
-    /// The start point.
-    pub start: PointExpr3,
-    /// The end point.
-    pub end: PointExpr3,
+    /// The start point. Needed unless `start_at` or `along` gives it.
+    #[serde(default)]
+    pub start: Option<PointExpr3>,
+    /// The end point. Needed unless `end_at` or `along` gives it.
+    #[serde(default)]
+    pub end: Option<PointExpr3>,
+    /// Attaches the start to the model: it follows what it is attached to.
+    #[serde(default)]
+    pub start_at: Option<AttachParam>,
+    /// Attaches the end to the model.
+    #[serde(default)]
+    pub end_at: Option<AttachParam>,
+    /// Runs the beam along sketch lines and arcs, which give both its points.
+    #[serde(default)]
+    pub along: Option<AlongParam>,
     /// The beam's own name, which its body is named after. Default: BEAM. (`name` is the feature's.)
     #[serde(default)]
     pub beam_name: Option<String>,

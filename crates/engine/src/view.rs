@@ -2193,6 +2193,18 @@ pub fn construction_planes(s: &Session) -> Vec<(u64, String, Plane)> {
         .collect()
 }
 
+/// The axis grids of the timeline where they stand: (feature id, name, grid).
+pub fn axis_grids(s: &Session) -> Vec<(u64, String, solidcraft_doc::axis_grid::Placed)> {
+    // Asked for on every frame: placing the constructions is only for a design with a grid.
+    if !s.doc.features.iter().any(|f| matches!(f.kind, solidcraft_doc::FeatureKind::AxisGrid { .. })) {
+        return Vec::new();
+    }
+    construction_planes(s)
+        .into_iter()
+        .filter_map(|(id, name, plane)| Some((id, name, solidcraft_doc::axis_grid::placed(&s.doc, id, plane)?)))
+        .collect()
+}
+
 /// The planar body face each construction plane was made from, as it is now: (plane name, body
 /// name, the face's indices on that body), for a plane of the design (not a component's) whose
 /// definition reaches an attached face: an Offset Plane on a face, and planes offset, turned,

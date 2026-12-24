@@ -98,6 +98,17 @@ The part of the 2D Timeline that lists a design's joints in order, with a row fo
 - **Elsewhere:** joint track.
 - **For translators:** not an assembly, which is a design with several components.
 
+### axis grid
+
+The labelled lines a building is laid out on: lines at given X and Y places that cross on every
+level. A steel beam's points attach to its crossings and follow it.
+
+- **In SolidCraft:** `frame.grid`; the design file's feature type `axis_grid`; `grid` in
+  `start_at` and `end_at` of `frame.beam`.
+- **Don't use:** grid (on its own: that is the grid the view draws and snaps to), raster.
+- **Elsewhere:** structural grid, column grid, building grid.
+- **For translators:** the axes of a building, not the grid lines behind a sketch.
+
 ### base feature
 
 A timeline feature that holds bodies as fixed B-rep, with no steps that rebuild them.
@@ -670,7 +681,8 @@ Each edit gives the entry a new revision. A library folder holds one file per en
 name is only a label.
 
 - **In SolidCraft:** `solidcraft_io::library::Listed` and the catalog's `Entry` (`id`, `revision`,
-  `provenance`, `definition`); the `materials/` and `appearances/` folders of a library folder.
+  `provenance`, `definition`); the `materials/` and `appearances/` folders of a library folder, where a
+  material can also be a card file (`id`, `look`, `card`).
 - **Don't use:** item, record, preset (a starter appearance's own word).
 - **Elsewhere:** library material, library appearance, asset.
 - **For translators:** one thing kept in a library; not a line of a list or a table.
@@ -1365,7 +1377,10 @@ A point of a Form where more or fewer than four patches meet, or more than three
 boundary.
 
 - **In SolidCraft:** Check Form CAD (`form.prototype.validate`) sorts the fitted patches' seams by
-  whether they run beside or end at one (`beside_star_point`, `ending_at_star_point`).
+  whether they run beside or end at one (`beside_star_point`, `ending_at_star_point`). On a
+  T-spline Surface, an inner cage point where 3, or 5 and more, charts meet: `surface.tspline`
+  with `sides` makes one, `surface.tspline.net` lists them (`stars`), and the cage editor's Split
+  Round Star Point and Merge Round Star Point act on the rings round one.
 - **Don't use:** pole, singular point.
 - **Elsewhere:** extraordinary vertex, irregular vertex.
 - **For translators:** not a star shape or a rating star.

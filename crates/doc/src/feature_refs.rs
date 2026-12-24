@@ -145,8 +145,25 @@ impl FeatureKind {
                 }
             }
             FeatureKind::SurfaceTrim { curves: Some(t), .. } => ids(t.sketch.0, &mut t.curves),
+            // A T-spline side along sketch curves keeps its whole run: the pieces take the cut
+            // curve's place, and the kernel puts them end to end.
+            FeatureKind::SurfaceTspline { attached, .. } => {
+                for a in attached {
+                    if let crate::tspline_surface::AttachTo::Curves { curves } = &mut a.to
+                        && let Some(i) = curves.iter().position(|c| c.sketch.0 == sketch && c.curve == curve)
+                    {
+                        let named = pieces.iter().map(|p| crate::tspline_surface::AttachedCurve { sketch: SketchId(sketch), curve: p.clone() });
+                        curves.splice(i..=i, named);
+                    }
+                }
+            }
             // Separate members would become more members; only a continuous chain stays one.
             FeatureKind::FrameMember { path_sketch: Some(s), lines, continuous: true, .. } => ids(s.0, lines),
+            FeatureKind::SteelBeam { beam } => {
+                if let Some(along) = &mut beam.along {
+                    ids(along.sketch.0, &mut along.curves);
+                }
+            }
             _ => {}
         }
     }
@@ -161,6 +178,18 @@ impl FeatureKind {
             }
         });
         v
+    }
+
+    /// The sketches whose deletion deletes the feature with them ([`crate::Document::delete_feature`]):
+    /// its [`FeatureKind::input_sketches`], but a T-spline Surface's. Its sides only run along
+    /// sketch curves: the sheet, and its hand-shaped cage, stay, and such a side asks for its curves
+    /// to be picked again ([`crate::tspline_surface`]).
+    pub fn deleted_with_sketches(&self) -> Vec<u64> {
+        match self {
+            // A steel beam stays too and says what it was attached to is gone.
+            FeatureKind::SurfaceTspline { .. } | FeatureKind::SteelBeam { .. } => Vec::new(),
+            _ => self.input_sketches(),
+        }
     }
 
     /// Whether the feature refers to the feature `id` (by id: a patterned or mirrored feature,

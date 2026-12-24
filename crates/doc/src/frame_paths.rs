@@ -261,9 +261,33 @@ struct Piece {
     geometry: PieceData,
 }
 
+/// The curves a steel beam runs along, in its component's frame and its own direction, each
+/// running on tangentially from the one before.
+pub(crate) fn beam_path(doc: &Document, component: u64, st: &ModelState, along: &crate::steel_beam::Along) -> Result<Vec<PieceData>> {
+    let ps = crate::eval::require_sketch(doc, st, along.sketch.0, "sketch")?;
+    let mapped =
+        if ps.sketch.wires.is_empty() { Cow::Owned(sketch_in_feature_frame(doc, ps, component)?) } else { path_in_frame(doc, ps, component)? };
+    let pieces = member_paths(mapped.as_ref(), &along.curves, true).map_err(|e| match e {
+        DocError::Invalid(why) => DocError::Invalid(why.trim_start_matches("continuous member: ").to_string()),
+        e => e,
+    })?;
+    let pieces = pieces.into_iter().next().unwrap_or_default();
+    let mut geometry: Vec<PieceData> = pieces.into_iter().map(|p| p.geometry).collect();
+    if along.reversed {
+        geometry.reverse();
+        geometry.iter_mut().for_each(PieceData::reverse);
+    }
+    Ok(geometry)
+}
+
 /// Convert the prepared segment to the existing sweep boundary, field for field.
 fn path_segment(piece: &Piece) -> kernel::PathSeg {
-    match piece.geometry.segment {
+    path_span(&piece.geometry)
+}
+
+/// [`path_segment`] of the geometry alone.
+pub(crate) fn path_span(piece: &PieceData) -> kernel::PathSeg {
+    match piece.segment {
         Segment::Line { a, b } => kernel::PathSeg::Line { a, b },
         Segment::Arc { a, center, axis, angle } => kernel::PathSeg::Arc { a, center, axis, angle },
     }

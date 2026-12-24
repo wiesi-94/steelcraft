@@ -244,6 +244,94 @@ fn an_edit_shows_the_offsets_of_a_located_member() {
     assert_eq!(c[0].1["params"]["locate"], json!([0.0, -70.0]), "{}", c[0].1);
 }
 
+/// A file can hold a `locate` beside a member's `offset` (0.70.0 saves one): the member is built from
+/// its `locate`, and an edit of only its name leaves it there, alone and in groups.
+#[test]
+fn renaming_a_member_saved_with_a_locate_and_an_offset_leaves_it_in_place() {
+    fn add_locate(v: &mut Value) {
+        match v {
+            Value::Object(o) => {
+                o.values_mut().for_each(add_locate);
+                if o.contains_key("offset") && o.contains_key("anchor") {
+                    o.insert("locate".into(), json!([0, -30]));
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(add_locate),
+            _ => {}
+        }
+    }
+    let tube = json!({"kind": "rect_tube", "width": 40, "height": 40, "wall": 3});
+    for grouped in [false, true] {
+        let mut app = frame_app();
+        let lines = frame_lines(&app);
+        let member_params = if grouped {
+            let groups = json!([
+                {"lines": [&lines[0]], "anchor": "bottom", "offset": [0, 50]},
+                {"lines": [&lines[1]], "anchor": "bottom", "offset": [0, 50]}
+            ]);
+            json!({"sketch": "Frame", "profile": tube, "groups": groups})
+        } else {
+            json!({"sketch": "Frame", "profile": tube, "anchor": "bottom", "offset": [0, 50]})
+        };
+        app.run("frame.member", member_params).unwrap();
+        let mut file: Value = serde_json::from_str(&app.session.doc.to_json()).unwrap();
+        add_locate(&mut file);
+        app.session = solidcraft_engine::Session::new(solidcraft_engine::doc::Document::from_json(&file.to_string()).unwrap());
+        app.session.refresh();
+        let boxes = |app: &mut SolveApp| {
+            let r = app.session.execute("inspect.measure", &json!({})).unwrap();
+            r["bodies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| [b["bbox"]["min"][2].as_f64().unwrap(), b["bbox"]["max"][2].as_f64().unwrap()])
+                .collect::<Vec<_>>()
+        };
+        let before = boxes(&mut app);
+        assert!(before.iter().all(|z| (z[0] - 10.0).abs() < 1e-6 && (z[1] - 50.0).abs() < 1e-6), "built from its `locate`: {before:?}");
+        let f = app.session.doc.features.last().unwrap().id;
+        let mut e = edit_dialog(&app, f, None).unwrap();
+        assert_eq!(member(&mut e).offset[1], "10 mm", "the dialog shows where it is");
+        member(&mut e).name = "Rail".into();
+        let c = apply_commands(&app, &e).unwrap();
+        run_all(&mut app, c);
+        assert_eq!(boxes(&mut app), before, "grouped: {grouped}");
+    }
+}
+
+/// A member saved with `offset` opens with it in Offset A and B, in each group, and an edit of
+/// another value keeps it as an offset. Typing an offset over a `locate` saves an offset.
+#[test]
+fn an_edit_keeps_a_saved_offset_and_a_typed_one_replaces_a_located_point() {
+    let mut app = frame_app();
+    let lines = frame_lines(&app);
+    let tube = json!({"kind": "rect_tube", "width": 40, "height": 40, "wall": 3});
+    let groups = json!([
+        {"lines": [&lines[0]], "anchor": "bottom", "offset": [0, 50.1234567891]},
+        {"lines": [&lines[1]], "anchor": "top", "offset": [5, 0]}
+    ]);
+    app.run("frame.member", json!({"sketch": "Frame", "profile": tube, "groups": groups})).unwrap();
+    let f = app.session.doc.features.last().unwrap().id;
+    let mut e = edit_dialog(&app, f, None).unwrap();
+    assert!(member(&mut e).offset[1].starts_with("50.12"), "{:?}", member(&mut e).offset);
+    member(&mut e).name = "Rail".into();
+    let c = apply_commands(&app, &e).unwrap();
+    let sent = &c[0].1["params"]["groups"];
+    assert_eq!((&sent[0]["offset"], &sent[1]["offset"]), (&json!([0.0, 50.1234567891]), &json!([5.0, 0.0])), "{sent}");
+    assert!(sent[0].get("locate").is_none() && sent[1].get("locate").is_none(), "{sent}");
+    run_all(&mut app, c);
+
+    app.run("frame.member", json!({"sketch": "Frame", "profile": tube, "anchor": "bottom", "locate": [0, -70]})).unwrap();
+    let f = app.session.doc.features.last().unwrap().id;
+    let mut e = edit_dialog(&app, f, None).unwrap();
+    member(&mut e).offset[1] = "30 mm".into();
+    let c = apply_commands(&app, &e).unwrap();
+    let sent = &c[0].1["params"];
+    assert_eq!(sent["offset"], json!([0.0, 30.0]), "{sent}");
+    assert!(sent.get("locate").is_none(), "{sent}");
+    run_all(&mut app, c);
+}
+
 /// A parameter a profile dimension names, changed while the dialog is open, moves the anchors: the
 /// offsets stay as they were and `locate` is worked out again from them, as OK would.
 #[test]
@@ -264,7 +352,7 @@ fn a_parameter_change_while_open_works_locate_out_again() {
 }
 
 /// A `locate` the engine takes can be farther from the anchor than any one coordinate may be: an
-/// unchanged edit keeps it, and only a `locate` past the largest profile is refused.
+/// unchanged edit keeps it. A saved `offset` as far goes through an edit too; a larger one is refused.
 #[test]
 fn an_edit_keeps_a_located_point_far_from_its_anchor() {
     let mut app = frame_app();
@@ -275,8 +363,15 @@ fn an_edit_keeps_a_located_point_far_from_its_anchor() {
     assert_eq!(member(&mut e).offset, ["0 mm".to_string(), "-10020 mm".to_string()]);
     let c = apply_commands(&app, &e).unwrap();
     assert_eq!(c[0].1["params"]["locate"], json!([0.0, 10000.0]), "{}", c[0].1);
-    member(&mut e).offset[1] = "-20000 mm".into();
+    member(&mut e).offset[1] = "-20001 mm".into();
     assert!(apply_commands(&app, &e).is_err());
+
+    app.run("frame.member", json!({"sketch": "Frame", "profile": tube, "anchor": "bottom", "offset": [15000, 0]})).unwrap();
+    let f = app.session.doc.features.last().unwrap().id;
+    let mut e = edit_dialog(&app, f, None).unwrap();
+    member(&mut e).name = "Rail".into();
+    let c = apply_commands(&app, &e).unwrap();
+    assert_eq!(c[0].1["params"]["offset"], json!([15000.0, 0.0]), "{}", c[0].1);
 }
 
 /// Without lines there is nothing to place; lines and the section in one sketch are refused.
@@ -4071,6 +4166,141 @@ fn a_steel_beam_is_placed_by_two_clicks_and_its_points_can_be_dragged() {
     h.app.run("edit.undo", json!({})).unwrap();
     h.settle();
     assert!(near(beam_point(&h, 0), 0.0, 0.0), "one undo takes the drag back: {:?}", beam_point(&h, 0));
+}
+
+/// The steel beams of the design and where each starts and ends.
+fn steel_beams(h: &crate::scenario::Harness) -> Vec<(u64, [Vec3; 2])> {
+    let s = &h.app.session;
+    let ends = |f: &solidcraft_engine::doc::Feature| solidcraft_engine::doc::steel_beam::ends(&s.doc, f, &s.model.state_before(f.id)).ok();
+    s.doc.features.iter().filter_map(|f| Some((f.id, ends(f)?))).collect()
+}
+
+fn at_point(at: Vec3, x: f64, y: f64) -> bool {
+    at.dist(Vec3::new(x, y, 0.0)) < 1e-6
+}
+
+/// A top view of a sketch with a line along X, one across it at x = 40, and an arc from the end of
+/// the first; the sketch and its curves.
+fn beam_sketch(h: &mut crate::scenario::Harness) -> Vec<String> {
+    let mut ids = Vec::new();
+    h.app.run("sketch.create", json!({"plane": "XY", "name": "Axes"})).unwrap();
+    for (id, p) in [
+        ("sketch.line", json!({"points": [[-60, 0], [60, 0]]})),
+        ("sketch.line", json!({"points": [[40, -40], [40, 40]]})),
+        ("sketch.arc.three_point", json!({"start": [60, 0], "end": [90, 30], "through": [60.0 + 30.0 / 2f64.sqrt(), 30.0 - 30.0 / 2f64.sqrt()]})),
+    ] {
+        ids.push(h.app.run(id, p).unwrap()["created"]["curves"][0].as_str().unwrap().to_string());
+    }
+    h.app.run("sketch.finish", json!({})).unwrap();
+    h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
+    h.settle();
+    ids
+}
+
+/// A point put where two sketch lines cross or on a line's end attaches there and moves with the
+/// sketch; dragged away it is free again.
+#[test]
+fn a_steel_beams_points_attach_to_a_sketch_and_come_off_when_dragged_away() {
+    let mut h = crate::scenario::Harness::new();
+    beam_sketch(&mut h);
+    h.step(&json!({"start": "frame.beam"})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"world": [40, 0, 0]}})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"world": [-60, 0, 0]}})).unwrap();
+    h.frames(3);
+    h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+    h.settle();
+    let beams = steel_beams(&h);
+    let [(id, [start, end])] = beams.as_slice() else { panic!("one beam: {beams:?}") };
+    let id = *id;
+    assert!(at_point(*start, 40.0, 0.0) && at_point(*end, -60.0, 0.0), "{beams:?}");
+    let attached = |h: &crate::scenario::Harness| match &h.app.session.doc.feature(id).unwrap().kind {
+        solidcraft_engine::doc::FeatureKind::SteelBeam { beam } => [beam.start_at.is_some(), beam.end_at.is_some()],
+        _ => panic!("a steel beam"),
+    };
+    assert_eq!(attached(&h), [true, true]);
+    h.app.session.selection = vec![Sel::Body { name: "BEAM".into() }];
+    h.frames(3);
+    h.step(&json!({"drag": [{"handle": "beam:end"}, {"world": [-20, -50, 0]}]})).unwrap();
+    h.settle();
+    assert_eq!(attached(&h), [true, false], "the dragged end is free");
+    assert!(at_point(steel_beams(&h)[0].1[0], 40.0, 0.0), "the start stays attached");
+}
+
+/// Clicked lines and arcs give a beam each, or one beam bent along them all.
+#[test]
+fn clicking_sketch_curves_lays_steel_beams_along_them() {
+    for joined in [false, true] {
+        let mut h = crate::scenario::Harness::new();
+        beam_sketch(&mut h);
+        h.step(&json!({"start": "frame.beam"})).unwrap();
+        h.frames(3);
+        // The line nearer its start, then the arc at its middle.
+        h.step(&json!({"click": {"world": [-30, 0, 0]}})).unwrap();
+        h.frames(3);
+        let mid = 30.0 / 2f64.sqrt();
+        h.step(&json!({"click": {"world": [60.0 + mid, 30.0 - mid, 0]}})).unwrap();
+        h.frames(3);
+        let Some(crate::dialogs::Kind::SteelBeam(b)) = h.app.dialog.as_mut().map(|d| &mut d.kind) else { panic!("the dialog is open") };
+        let along = b.along.as_mut().expect("the beam runs along curves");
+        assert_eq!(along.curves.len(), 2);
+        along.joined = joined;
+        // A section small enough for the 30 mm bend.
+        b.size = "SHS 40x40x3.2".into();
+        b.depth = 0;
+        h.frames(2);
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
+        let beams: Vec<_> = steel_beams(&h).into_iter().map(|(_, ends)| ends).collect();
+        if joined {
+            assert!(beams.len() == 1 && at_point(beams[0][0], -60.0, 0.0) && at_point(beams[0][1], 90.0, 30.0), "{beams:?}");
+        } else {
+            assert!(beams.len() == 2 && at_point(beams[0][1], 60.0, 0.0) && at_point(beams[1][1], 90.0, 30.0), "{beams:?}");
+        }
+    }
+}
+
+/// The Axis Grid form makes the grid it shows, steel beams snap to its crossings, and Edit Feature
+/// gives the same grid back.
+#[test]
+fn steel_beams_snap_to_an_axis_grid_made_in_its_form() {
+    use crate::dialogs::Kind;
+    for magnetic in [true, false] {
+        let mut h = crate::scenario::Harness::new();
+        h.step(&json!({"call": "ui.view", "params": {"view": "top"}})).unwrap();
+        h.settle();
+        h.step(&json!({"start": "frame.grid"})).unwrap();
+        h.frames(3);
+        let Some(Kind::AxisGrid(g)) = h.app.dialog.as_mut().map(|d| &mut d.kind) else { panic!("the grid's dialog") };
+        for (axis, places) in g.axes.iter_mut().zip(["-51 2*51", "0 33", "0"]) {
+            (axis.places, axis.before, axis.past) = (places.into(), "10 mm".into(), "10 mm".into());
+        }
+        g.magnetic = magnetic;
+        h.frames(2);
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
+        let grid = h.app.session.doc.features.last().unwrap().clone();
+        h.step(&json!({"start": "frame.beam"})).unwrap();
+        h.frames(3);
+        for at in [[-51, 33, 0], [51, 0, 0]] {
+            h.step(&json!({"click": {"world": at}})).unwrap();
+            h.frames(3);
+        }
+        h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
+        h.settle();
+        let [start, end] = steel_beams(&h)[0].1;
+        assert!(at_point(start, -51.0, 33.0) && at_point(end, 51.0, 0.0), "{start:?} {end:?}");
+        let solidcraft_engine::doc::FeatureKind::SteelBeam { beam } = &h.app.session.doc.features.last().unwrap().kind else { panic!("a beam") };
+        assert_eq!([beam.start_at.is_some(), beam.end_at.is_some()], [magnetic; 2]);
+        let d = edit_dialog(&h.app, grid.id, None).unwrap();
+        for (id, p) in apply_commands(&h.app, &d).unwrap() {
+            h.app.run(&id, p).unwrap();
+        }
+        assert_eq!(h.app.session.doc.feature(grid.id).unwrap().kind, grid.kind);
+    }
 }
 
 /// Edit Feature fills the form from the beam and sends the same beam back.

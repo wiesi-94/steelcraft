@@ -2,11 +2,12 @@
 //! dragged in the view (`steel_beam_handles`).
 
 use serde_json::{Map, Value, json};
+use solidcraft_engine::doc::construct::GeoRef;
 use solidcraft_engine::doc::expr::Kind as ValueKind;
 use solidcraft_engine::doc::frame::ProfileSpec;
 use solidcraft_engine::doc::frame::sizes::{Family, standard_sizes};
-use solidcraft_engine::doc::steel_beam::{AtDepth, Beam as Saved, CLASS_COLORS, OnPlane, Turn};
-use solidcraft_engine::doc::{Expr, FeatureKind, Mat};
+use solidcraft_engine::doc::steel_beam::{Along as SavedAlong, AtDepth, Attach, Beam as Saved, CLASS_COLORS, OnPlane, Turn};
+use solidcraft_engine::doc::{Expr, Feature, FeatureKind, Mat};
 
 use crate::SolveApp;
 use crate::dialogs::tool_body::ToolBody;
@@ -36,12 +37,26 @@ const CATALOGUE: &[Family] = &[
 /// The densities (g/cm³) a steel or iron has, which the material catalogue is made of.
 const STEEL: std::ops::RangeInclusive<f64> = 7.0..=8.1;
 
+/// Sketch lines and arcs picked for the beam to run along.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Along {
+    pub sketch: u64,
+    pub curves: Vec<String>,
+    pub reversed: bool,
+    /// One beam along all the curves, not one along each.
+    pub joined: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Beam {
     /// The start and end points in the world, as typed or placed.
     pub points: [[String; 3]; 2],
     /// How many of the points have been placed.
     pub placed: usize,
+    /// What each point is attached to, as `frame.beam` takes it; `points` is then where it is.
+    pub attached: [Option<Value>; 2],
+    /// The sketch curves the beam runs along, which give both points.
+    pub along: Option<Along>,
     pub name: String,
     /// The name the edited beam has; its body is renamed when the form's differs.
     was_named: Option<String>,
@@ -74,6 +89,8 @@ impl Default for Beam {
         Self {
             points: [zero(), zero()],
             placed: 0,
+            attached: [None, None],
+            along: None,
             name: "BEAM".into(),
             was_named: None,
             size: "IPE 200".into(),
@@ -116,6 +133,57 @@ impl Beam {
         }
     }
 
+    /// Whether the edited beam is a saved one.
+    pub(crate) fn is_saved(&self) -> bool {
+        self.was_named.is_some()
+    }
+
+    /// Whether point `end` takes its place from the model.
+    pub(crate) fn follows(&self, end: usize) -> bool {
+        self.along.is_some() || self.attached.get(end).is_some_and(Option::is_some)
+    }
+
+    /// Puts point `end` at `at`, attached `to` that or free. A beam along curves lets go of them.
+    pub(crate) fn place(&mut self, app: &SolveApp, end: usize, at: Vec3, to: Option<Value>) {
+        self.along = None;
+        self.set_point(app, end, at);
+        if let Some(attached) = self.attached.get_mut(end) {
+            *attached = to;
+        }
+    }
+
+    /// Where the curves the beam runs along start and end in the world, and whether they are one
+    /// straight line; None while they give no beam or a beam each.
+    pub(crate) fn along_ends(&self, app: &SolveApp) -> Option<([Vec3; 2], bool)> {
+        let along = self.along.as_ref().filter(|a| a.joined || a.curves.len() == 1)?;
+        let s = &app.session;
+        let along = SavedAlong { sketch: solidcraft_engine::doc::SketchId(along.sketch), curves: along.curves.clone(), reversed: along.reversed };
+        let (ends, straight) = solidcraft_engine::doc::steel_beam::along_ends(&s.doc, &s.model.state(), s.active_component, &along).ok()?;
+        let frame = crate::dialogs::feature_frame(s, s.active_component);
+        Some((ends.map(|at| solidcraft_engine::doc::apply_point(&frame, at)), straight))
+    }
+
+    /// Adds the sketch curve `id` to those the beam runs along, or takes it off again. A first
+    /// curve clicked nearer its end (`from_end`) starts the beam there.
+    pub(crate) fn toggle_curve(&mut self, sketch: u64, id: &str, from_end: bool) {
+        let saved = self.is_saved();
+        let along = self.along.get_or_insert_with(|| Along { sketch, curves: Vec::new(), reversed: from_end, joined: saved });
+        if along.sketch != sketch {
+            return;
+        }
+        match along.curves.iter().position(|c| c == id) {
+            Some(i) => {
+                along.curves.remove(i);
+            }
+            None => along.curves.push(id.to_string()),
+        }
+        if along.curves.is_empty() {
+            self.along = None;
+        }
+        self.attached = [None, None];
+        self.placed = if self.along.is_some() { 2 } else { 0 };
+    }
+
     /// The `frame.beam` parameters the form makes.
     pub(crate) fn params(&self) -> Value {
         fn word<T: serde::Serialize>(all: &[T], index: usize) -> Value {
@@ -148,6 +216,15 @@ impl Beam {
             "start_offset": start_offset,
             "end_offset": end_offset,
         });
+        if let Value::Object(o) = &mut p {
+            if let Some(along) = &self.along {
+                o.insert("along".into(), json!({"sketch": along.sketch, "curves": along.curves, "reversed": along.reversed}));
+            } else {
+                for (key, to) in ["start_at", "end_at"].into_iter().zip(&self.attached) {
+                    o.extend(to.clone().map(|to| (key.to_string(), to)));
+                }
+            }
+        }
         if self.was_named.as_ref().is_some_and(|was| *was != self.name)
             && let Value::Object(o) = &mut p
         {
@@ -157,7 +234,8 @@ impl Beam {
     }
 
     /// The form of a saved beam whose component stands at `frame` in the world.
-    pub(crate) fn of_saved(app: &SolveApp, beam: &Saved, frame: &Mat) -> Beam {
+    /// `f` is its feature: its attached points are found in the model before it.
+    pub(crate) fn of_saved(app: &SolveApp, beam: &Saved, frame: &Mat, f: &Feature) -> Beam {
         let length = |e: &Expr| shown_expr(e, ValueKind::Length);
         let point = |p: &[Expr; 3]| match app.session.doc.eval_point(p) {
             // Expressions hold only where the component's axes are the world's.
@@ -168,9 +246,23 @@ impl Beam {
             _ => p.each_ref().map(length),
         };
         let size = beam.profile.size.clone().unwrap_or_default();
+        let mut points = [point(&beam.start), point(&beam.end)];
+        // A point whose attachment is gone shows where it was attached.
+        if beam.attached()
+            && let Ok(ends) = solidcraft_engine::doc::steel_beam::ends(&app.session.doc, f, &app.session.model.state_before(f.id))
+        {
+            for (i, (text, at)) in points.iter_mut().zip(ends).enumerate() {
+                if beam.along.is_some() || [&beam.start_at, &beam.end_at].get(i).is_some_and(|to| to.is_some()) {
+                    let at = solidcraft_engine::doc::apply_point(frame, at);
+                    *text = [at.x, at.y, at.z].map(|v| format!("{v} mm"));
+                }
+            }
+        }
         Beam {
-            points: [point(&beam.start), point(&beam.end)],
+            points,
             placed: 2,
+            attached: [&beam.start_at, &beam.end_at].map(|to| to.as_ref().and_then(|to| attach_param(to, frame))),
+            along: beam.along.as_ref().map(|a| Along { sketch: a.sketch.0, curves: a.curves.clone(), reversed: a.reversed, joined: true }),
             name: beam.name.clone(),
             was_named: Some(beam.name.clone()),
             custom: size.is_empty().then(|| beam.profile.clone()),
@@ -191,6 +283,23 @@ impl Beam {
             offsets: [beam.start_offset.each_ref().map(length), beam.end_offset.each_ref().map(length)],
         }
     }
+}
+
+/// A saved attachment as `frame.beam` takes it, its picks in the world (`frame` is where the beam's
+/// component stands).
+fn attach_param(to: &Attach, frame: &Mat) -> Option<Value> {
+    let saved = |r: &GeoRef| {
+        let mut r = r.clone();
+        if let GeoRef::Vertex { at, .. } = &mut r {
+            *at = solidcraft_engine::doc::apply_point(frame, *at);
+        }
+        serde_json::to_value(r).ok()
+    };
+    Some(match to {
+        Attach::Point { at } => json!({"point": saved(at)?}),
+        Attach::Grid { grid, x, y, z } => json!({"grid": {"grid": grid.0, "x": x, "y": y, "z": z}}),
+        Attach::Crossing { a, b } => json!({"crossing": [saved(a)?, saved(b)?]}),
+    })
 }
 
 /// A new Steel Beam dialog for `frame.beam`; its points are clicked in the view.
@@ -272,6 +381,25 @@ pub fn rows(app: &SolveApp, host: &mut impl ToolBody, b: &mut Beam) -> bool {
         1 => host.show([Field::hint("beam_place", tr!(app, "ui.steel_beam.place_end"))]),
         _ => false,
     };
+    let saved = b.is_saved();
+    if let Some(along) = &mut b.along {
+        let count = along.curves.len().to_string();
+        host.show([Field::value("beam_along", tr!(app, "ui.steel_beam.along"), &count)]);
+        if along.curves.len() > 1 && !saved {
+            host.show([Field::toggle("beam_joined", tr!(app, "ui.steel_beam.joined"), &mut along.joined)]);
+        }
+        host.show([
+            Field::toggle("beam_reversed", tr!(app, "ui.steel_beam.reversed"), &mut along.reversed),
+            Field::hint("beam_more", tr!(app, "ui.steel_beam.more_curves")),
+        ]);
+    } else if b.placed > 0 {
+        let word = |to: &Option<Value>| if to.is_some() { tr!(app, "ui.steel_beam.attached") } else { tr!(app, "ui.steel_beam.free") };
+        let [start, end] = b.attached.each_ref().map(word);
+        host.show([Field::value("beam_start_at", tr!(app, "ui.steel_beam.start_point"), start)]);
+        if b.placed > 1 {
+            host.show([Field::value("beam_end_at", tr!(app, "ui.steel_beam.end_point"), end)]);
+        }
+    }
     let mut enter = host.show([
         Field::content("beam_general", Content::Heading(tr!(app, "ui.steel_beam.general"))),
         Field::text("beam_name", tr!(app, "ui.steel_beam.name"), &mut b.name, ""),
@@ -323,17 +451,25 @@ pub fn commands(app: &SolveApp, b: &Beam, extra: &Map<String, Value>) -> Result<
         1 => return Err(tr!(app, "ui.steel_beam.place_end").into()),
         _ => {}
     }
-    let mut args = b.params();
-    if let Value::Object(object) = &mut args {
-        for (key, value) in extra {
-            object.entry(key.clone()).or_insert_with(|| value.clone());
+    let command = |b: &Beam| {
+        let mut args = b.params();
+        if let Value::Object(object) = &mut args {
+            for (key, value) in extra {
+                object.entry(key.clone()).or_insert_with(|| value.clone());
+            }
         }
+        ("frame.beam".to_string(), args)
+    };
+    // Curves that are not joined carry a beam each.
+    if let Some(along) = b.along.as_ref().filter(|a| !a.joined) {
+        let one = |curve: &String| Beam { along: Some(Along { curves: vec![curve.clone()], ..along.clone() }), ..b.clone() };
+        return Ok(along.curves.iter().map(|c| command(&one(c))).collect());
     }
-    Ok(vec![("frame.beam".into(), args)])
+    Ok(vec![command(b)])
 }
 
 /// Edit Feature: a dialog holding a saved beam's values.
-pub fn for_feature(app: &SolveApp, kind: &FeatureKind, frame: &Mat) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
+pub fn for_feature(app: &SolveApp, f: &Feature, kind: &FeatureKind, frame: &Mat) -> Option<(Kind, Vec<SelInput>, Map<String, Value>)> {
     let FeatureKind::SteelBeam { beam } = kind else { return None };
-    Some((Kind::SteelBeam(Box::new(Beam::of_saved(app, beam, frame))), Vec::new(), Map::new()))
+    Some((Kind::SteelBeam(Box::new(Beam::of_saved(app, beam, frame, f))), Vec::new(), Map::new()))
 }

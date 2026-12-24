@@ -15,6 +15,7 @@ assistant	false
 auto_constrain	false
 axis	false
 axis_edge	false
+axis_grid	false
 axis_normal_to_face	false
 axis_through_cylinder	false
 axis_two_planes	false
@@ -429,6 +430,8 @@ surface_trim	false
 surface_tspline	false
 surface_tspline_merge	false
 surface_tspline_split	false
+surface_tspline_split_crosswise	false
+surface_tspline_split_lengthwise	false
 surface_unstitch	false
 surface_untrim	false
 svg	false

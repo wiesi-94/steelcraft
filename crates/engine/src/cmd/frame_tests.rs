@@ -557,6 +557,74 @@ fn the_section_view_sits_at_the_active_occurrence_with_its_pending_move() {
     assert!(near3([v.end.x, v.end.y, v.end.z], [1025.0, 30.0, 40.0]), "{v:?}");
 }
 
+/// Gives the first group with an `offset` in a saved design, or part of one, a `locate` of [0, 0]
+/// too; whether there was one.
+fn locate_beside_offset(v: &mut Value) -> bool {
+    match v {
+        Value::Object(o) if o.contains_key("offset") => {
+            o.insert("locate".into(), json!([0, 0]));
+            true
+        }
+        Value::Object(o) => o.values_mut().any(locate_beside_offset),
+        Value::Array(a) => a.iter_mut().any(locate_beside_offset),
+        _ => false,
+    }
+}
+
+/// A member moved from its anchor by `offset` keeps that distance when a parameter changes its
+/// section (#36638), mirrored and in a group too.
+#[test]
+fn an_offset_member_keeps_its_distance_from_the_anchor_when_a_parameter_changes_the_section() {
+    let mut s = Session::default();
+    run(&mut s, "parameters.add", json!({"name": "W", "expression": "40 mm"}));
+    run(&mut s, "parameters.add", json!({"name": "H", "expression": "120 mm"}));
+    run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Rail"}));
+    run(&mut s, "sketch.line", json!({"points": [[0, 0], [1000, 0]]}));
+    run(&mut s, "sketch.line", json!({"points": [[0, 500], [1000, 500]]}));
+    run(&mut s, "sketch.finish", json!({}));
+    let bar = json!({"kind": "bar", "width": "W", "height": "H"});
+    // The first beam's top right corner is 10 inside its line and 30 below it; the second is
+    // mirrored, its bottom 5 above its line.
+    let groups = json!([
+        {"lines": ["l1"], "anchor": "top_right", "offset": [-10, -30]},
+        {"lines": ["l2"], "anchor": "bottom", "offset": [0, 5], "mirror": true}
+    ]);
+    run(&mut s, "frame.member", json!({"sketch": "Rail", "profile": bar, "groups": groups}));
+    let check = |s: &mut Session, w: f64, h: f64| {
+        let b = bodies(s);
+        assert!(near3(b[0].2, [0.0, -10.0 - w, -30.0 - h]) && near3(b[0].3, [1000.0, -10.0, -30.0]), "{w} x {h}: {b:?}");
+        assert!(near3(b[1].2, [0.0, 500.0 - w / 2.0, 5.0]) && near3(b[1].3, [1000.0, 500.0 + w / 2.0, 5.0 + h]), "{w} x {h}: {b:?}");
+    };
+    check(&mut s, 40.0, 120.0);
+    run(&mut s, "parameters.change", json!({"name": "W", "expression": "60 mm"}));
+    run(&mut s, "parameters.change", json!({"name": "H", "expression": "200 mm"}));
+    check(&mut s, 60.0, 200.0);
+
+    // Saved and reopened, it still does.
+    let mut s = Session::new(solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap());
+    check(&mut s, 60.0, 200.0);
+
+    // The last release can save a `locate` beside the offset it doesn't know: the `locate` counts.
+    let mut file: Value = serde_json::from_str(&s.doc.to_json()).unwrap();
+    assert!(locate_beside_offset(&mut file));
+    let mut both = Session::new(solidcraft_doc::Document::from_json(&file.to_string()).unwrap());
+    let b = bodies(&mut both);
+    assert!(near3(b[0].2, [0.0, 0.0, 0.0]) && near3(b[0].3, [1000.0, 60.0, 200.0]), "its lower left corner is on the line: {b:?}");
+
+    // Bad offsets, and an offset beside a located point, are refused with the reason.
+    for (bad, says) in [
+        (json!({"offset": [1]}), "`offset`"),
+        (json!({"offset": ["a", 0]}), "`offset`"),
+        (json!({"offset": [0, 1e9]}), "`offset`"),
+        (json!({"offset": [0, 0], "locate": [0, 0]}), "not both"),
+    ] {
+        let mut p = json!({"sketch": "Rail", "profile": {"kind": "bar", "width": 40, "height": 40}});
+        p.as_object_mut().unwrap().extend(bad.as_object().unwrap().clone());
+        let err = s.execute("frame.member", &p).unwrap_err().to_string();
+        assert!(err.contains(says), "{bad}: {err}");
+    }
+}
+
 #[test]
 fn a_located_member_keeps_its_profile_point_on_the_line_when_the_section_changes() {
     let place = |width: f64, height: f64, locate: Value| {
@@ -13470,4 +13538,285 @@ fn steel_beams_that_cannot_be_built_are_refused_and_change_nothing() {
         assert!(s.execute("frame.beam", &p).is_err(), "refuse {more}");
         assert_eq!(s.doc.to_json(), before, "{more} changed the design");
     }
+}
+
+/// On XY, in sketch `Path`: 1 m along X, a quarter turn left of radius 1 m, and 1 m along Y. The
+/// ids of the line, the arc and the line.
+fn beam_path(s: &mut Session) -> Vec<String> {
+    run(s, "sketch.create", json!({"plane": "XY", "name": "Path"}));
+    let h = 1000.0 / 2f64.sqrt();
+    let drawn = [
+        ("sketch.line", json!({"points": [[0, 0], [1000, 0]]})),
+        ("sketch.arc.three_point", json!({"start": [1000, 0], "through": [1000.0 + h, 1000.0 - h], "end": [2000, 1000]})),
+        ("sketch.line", json!({"points": [[2000, 1000], [2000, 2000]]})),
+    ];
+    let ids = drawn.into_iter().map(|(id, p)| run(s, id, p)["created"]["curves"][0].as_str().unwrap().to_string()).collect();
+    run(s, "sketch.finish", json!({}));
+    ids
+}
+
+/// The body of the only beam.
+fn only_beam(s: &mut Session) -> Measured {
+    let mut all = bodies(s);
+    assert_eq!(all.len(), 1, "{all:?}");
+    all.remove(0)
+}
+
+/// The curved beam's volume is its section's area times the length of its centroid's path, which
+/// for a centred section is the drawn path's (Pappus).
+#[test]
+fn a_steel_beam_runs_along_lines_and_arcs_as_one_piece() {
+    let quarter = 1000.0 * PI / 2.0;
+    let mut s = Session::default();
+    let ids = beam_path(&mut s);
+    let along = |curves: &[String]| json!({"along": {"sketch": "Path", "curves": curves}, "profile": {"size": "IPE 200"}});
+    for (curves, length) in [(&ids[1..2], quarter), (&ids[..2], 1000.0 + quarter), (&ids[..], 2000.0 + quarter)] {
+        run(&mut s, "frame.beam", along(curves));
+        let b = only_beam(&mut s);
+        assert!(rel(b.1, IPE_200 * length) < 1e-6, "{curves:?}: {b:?}");
+        assert!(b.2[2] > -200.0 - 1e-3 && b.3[2] < 1e-3, "the web stays upright below the path: {b:?}");
+        run(&mut s, "edit.undo", json!({}));
+    }
+    // Dx runs on straight at the end or cuts the curve back; the section moves aside as a whole.
+    for (more, length) in [
+        (json!({"end_offset": [250, 0, 0]}), 1250.0 + quarter),
+        (json!({"start_offset": [1000, 0, 0], "end_offset": [-500.0 * PI / 2.0, 0, 0]}), quarter / 2.0),
+        (json!({"start_offset": [0, 0, 30], "end_offset": [0, 0, 30]}), 1000.0 + quarter),
+        // 50 further out (right of a left turn), so on a radius of 1050 + half the width.
+        (json!({"plane": "right", "plane_offset": 50}), 1000.0 + 1100.0 * PI / 2.0),
+    ] {
+        let mut p = along(&ids[..2]);
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        run(&mut s, "frame.beam", p);
+        let b = only_beam(&mut s);
+        assert!(rel(b.1, IPE_200 * length) < 1e-6, "{more}: {b:?}");
+        run(&mut s, "edit.undo", json!({}));
+    }
+    // One line is an ordinary straight beam, and `reversed` starts it at the line's end, so left is -Y.
+    let mut p = along(&ids[..1]);
+    p["along"]["reversed"] = json!(true);
+    p["plane"] = json!("left");
+    run(&mut s, "frame.beam", p);
+    let b = only_beam(&mut s);
+    assert!(near3(b.2, [0., -100., -200.]) && near3(b.3, [1000., 0., 0.]), "{b:?}");
+}
+
+#[test]
+fn a_steel_beam_follows_its_sketch_and_says_when_its_line_is_gone() {
+    let mut s = Session::default();
+    run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Path"}));
+    let line = run(&mut s, "sketch.line", json!({"points": [[0, 0], [1000, 0]]}))["created"]["curves"][0].as_str().unwrap().to_string();
+    run(&mut s, "sketch.finish", json!({}));
+    let id = run(&mut s, "frame.beam", json!({"along": {"sketch": "Path", "curves": [line]}, "profile": {"size": "IPE 200"}}))["feature"]
+        .as_u64()
+        .unwrap();
+    let ends = |s: &Session| solidcraft_doc::steel_beam::sketch_ends(s.doc.feature(id).unwrap(), &s.model.state()).unwrap();
+    let (sketch, [_, end]) = ends(&s);
+    run(&mut s, "sketch.move_point", json!({"sketch": sketch, "point": end.unwrap(), "to": [3000, 0]}));
+    let b = only_beam(&mut s);
+    assert!(near3(b.2, [0., -50., -200.]) && near3(b.3, [3000., 50., 0.]), "{b:?}");
+    run(&mut s, "sketch.edit", json!({"sketch": "Path"}));
+    run(&mut s, "sketch.delete", json!({"entities": [line]}));
+    run(&mut s, "sketch.finish", json!({}));
+    let error = s.model.result(id).and_then(|r| r.error.clone());
+    assert!(error.as_ref().is_some_and(|e| e.contains(&line)), "{error:?}");
+    // The beam stays in the design when the whole sketch goes too.
+    run(&mut s, "timeline.delete", json!({"feature": sketch}));
+    assert!(s.doc.feature(id).is_some() && s.model.result(id).is_some_and(|r| r.error.is_some()));
+}
+
+#[test]
+fn a_steel_beams_points_follow_what_they_are_attached_to() {
+    let mut s = Session::default();
+    run(&mut s, "sketch.create", json!({"plane": "XY", "name": "Axes"}));
+    // Two lines crossing at (500, 300), and a third starting at (0, 1000).
+    let lines: Vec<String> = [[[0, 300], [900, 300]], [[500, 0], [500, 900]], [[0, 1000], [100, 1000]]]
+        .into_iter()
+        .map(|points| run(&mut s, "sketch.line", json!({"points": points}))["created"]["curves"][0].as_str().unwrap().to_string())
+        .collect();
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "solid.box", json!({"length": 100, "width": 100, "height": 4000, "corner": [500, 3000, 0], "body_name": "Post", "operation": "new"}));
+    let post = bodies(&mut s).pop().unwrap();
+    let corner = post.2;
+    let crossing = json!({"crossing": [{"sketch": "Axes", "curve": lines[0]}, {"sketch": "Axes", "curve": lines[1]}]});
+    let made = run(
+        &mut s,
+        "frame.beam",
+        json!({"start_at": crossing, "end_at": {"point": {"vertex": corner}}, "profile": {"size": "IPE 200"}, "depth": "front"}),
+    );
+    let id = made["feature"].as_u64().unwrap();
+    let ends = |s: &Session| {
+        let [a, b] = solidcraft_doc::steel_beam::ends(&s.doc, s.doc.feature(id).unwrap(), &s.model.state_before(id)).unwrap();
+        [[a.x, a.y, a.z], [b.x, b.y, b.z]]
+    };
+    let [start, end] = ends(&s);
+    assert!(near3(start, [500., 300., 0.]) && near3(end, corner), "{start:?} {end:?}");
+    // The first line moves up as a whole, so the crossing does.
+    run(&mut s, "sketch.drag", json!({"sketch": "Axes", "entity": lines[0], "from": [300, 300], "to": [300, 400]}));
+    let [start, _] = ends(&s);
+    assert!((start[0] - 500.0).abs() < 1e-6 && start[1] > 300.0 + 1.0, "{start:?}");
+    // Read back from its file, the beam is the same; a free one's says nothing of attachments.
+    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    assert_eq!(doc.feature(id).unwrap().kind, s.doc.feature(id).unwrap().kind);
+    let mut free = Session::default();
+    steel_beam(&mut free, json!({}));
+    let saved = free.doc.to_json();
+    assert!(!["start_at", "end_at", "along"].iter().any(|k| saved.contains(&format!("\"{k}\""))), "{saved}");
+}
+
+#[test]
+fn curves_no_steel_beam_can_follow_are_refused() {
+    let mut s = Session::default();
+    let ids = beam_path(&mut s);
+    let before = s.doc.to_json();
+    let refuse = |s: &mut Session, more: Value| {
+        let mut p = json!({"profile": {"size": "IPE 200"}});
+        p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let error = s.execute("frame.beam", &p).err().map(|e| e.to_string());
+        assert_eq!(s.doc.to_json(), before, "{more} changed the design");
+        error.unwrap_or_else(|| panic!("{more} should be refused"))
+    };
+    let along = |curves: Value| json!({"sketch": "Path", "curves": curves});
+    // Neither point given, no curves, a curve that is not there, a gap, and points beside curves.
+    refuse(&mut s, json!({}));
+    refuse(&mut s, json!({"along": along(json!([]))}));
+    refuse(&mut s, json!({"along": along(json!(["nothing"]))}));
+    refuse(&mut s, json!({"along": along(json!([ids[0], ids[2]]))}));
+    refuse(&mut s, json!({"along": along(json!([ids[0]])), "start_at": {"point": {"sketch": "Path", "curve": ids[0]}}}));
+    // An HEB 1000 lying on its side is wider than the bend's radius.
+    let tight = refuse(
+        &mut s,
+        json!({"along": along(json!([ids[1]])), "profile": {"size": "HEB 1000"}, "rotation": "front", "plane": "left", "plane_offset": 100}),
+    );
+    assert!(tight.contains("too tight"), "{tight}");
+    let bent = refuse(&mut s, json!({"along": along(json!(ids)), "end_offset": [0, 10, 0]}));
+    assert!(bent.contains("same Dy and Dz"), "{bent}");
+}
+
+/// A grid of 3 by 2 lines on two levels, and its feature id.
+fn axis_grid(s: &mut Session, x: &str, z: Value) -> u64 {
+    let p = json!({"x": {"places": x}, "y": {"places": "0 5000", "labels": "A B"}, "z": z, "name": "Raster"});
+    run(s, "frame.grid", p)["feature"].as_u64().unwrap()
+}
+
+/// The start and end of beam `id`.
+fn beam_ends(s: &Session, id: u64) -> [[f64; 3]; 2] {
+    let ends = solidcraft_doc::steel_beam::ends(&s.doc, s.doc.feature(id).unwrap(), &s.model.state_before(id)).unwrap();
+    ends.map(|p| [p.x, p.y, p.z])
+}
+
+#[test]
+fn a_steel_beam_on_an_axis_grid_follows_its_lines_by_their_labels() {
+    let mut s = Session::default();
+    let grid = axis_grid(&mut s, "0 2*6000", json!({"places": "0 4000"}));
+    assert!(bodies(&mut s).is_empty(), "a grid is no body");
+    let at = |x: &str, y: &str| json!({"grid": {"grid": "Raster", "x": x, "y": y, "z": "+4000"}});
+    let made = run(&mut s, "frame.beam", json!({"start_at": at("2", "A"), "end_at": at("3", "B"), "profile": {"size": "IPE 200"}}));
+    let id = made["feature"].as_u64().unwrap();
+    assert_eq!(beam_ends(&s, id), [[6000., 0., 4000.], [12000., 5000., 4000.]]);
+    let edit = |s: &mut Session, x: Value, z: Value| {
+        let params = json!({"x": x, "y": {"places": "0 5000", "labels": "A B"}, "z": z, "name": "Raster"});
+        run(s, "timeline.redefine", json!({"feature": grid, "command": "frame.grid", "params": params}));
+    };
+    // Other spacing and height: the level's own label is its height, and the beam goes with it.
+    edit(&mut s, json!({"places": "0 7000 6000"}), json!({"places": "0 4500"}));
+    assert_eq!(beam_ends(&s, id), [[7000., 0., 4500.], [13000., 5000., 4500.]]);
+    // A line put between 1 and 2 leaves the beam on 2 and 3.
+    edit(&mut s, json!({"places": "0 3000 4000 6000", "labels": "1 1a 2 3"}), json!({"places": "0 4500"}));
+    assert_eq!(beam_ends(&s, id), [[7000., 0., 4500.], [13000., 5000., 4500.]]);
+    // Other names for as many lines: the beam stays on its lines.
+    edit(&mut s, json!({"places": "0 3000 4000 6000", "labels": "10 11 12 13"}), json!({"places": "0 4500", "labels": "EG OG"}));
+    assert_eq!(beam_ends(&s, id), [[7000., 0., 4500.], [13000., 5000., 4500.]]);
+    // Read back from its file, both are the same.
+    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
+    for f in [grid, id] {
+        assert_eq!(doc.feature(f).unwrap().kind, s.doc.feature(f).unwrap().kind);
+    }
+    // Without its line, or its grid, the beam says so and stays in the design.
+    edit(&mut s, json!({"places": "0 3000", "labels": "10 11"}), json!({"places": "0 4500", "labels": "EG OG"}));
+    let error = |s: &Session| s.model.result(id).and_then(|r| r.error.clone()).unwrap_or_default();
+    assert!(error(&s).contains("no x line `12`"), "{}", error(&s));
+    run(&mut s, "timeline.delete", json!({"feature": grid}));
+    assert!(s.doc.feature(id).is_some() && error(&s).contains("axis grid"), "{}", error(&s));
+}
+
+#[test]
+fn a_sketch_can_be_put_on_an_axis_grid() {
+    let mut s = Session::default();
+    let p = json!({"x": {"places": "0 1000"}, "y": {"places": "0"}, "origin": [0, 0, 300], "name": "Raster"});
+    let id = run(&mut s, "frame.grid", p)["feature"].as_u64().unwrap();
+    let grids = crate::view::axis_grids(&s);
+    let (found, name, grid) = &grids[0];
+    assert_eq!((*found, name.as_str(), grids.len()), (id, "Raster", 1));
+    // Two lines at an x and one at a y; one level has no upright.
+    assert_eq!(grid.lines().len(), 3);
+    assert!(grid.crossings().all(|(_, at)| at.z == 300.0));
+    run(&mut s, "sketch.create", json!({"plane": "Raster"}));
+}
+
+#[test]
+fn axis_grids_that_cannot_be_laid_out_are_refused_and_change_nothing() {
+    let mut s = Session::default();
+    let before = s.doc.to_json();
+    let ok = || json!({"places": "0 6000"});
+    for p in [
+        json!({}),
+        json!({"x": ok()}),
+        json!({"x": {"places": ""}, "y": ok()}),
+        json!({"x": {"places": "0 6000 -1"}, "y": ok()}),
+        json!({"x": {"places": "0 6000", "labels": "A A"}, "y": ok()}),
+        json!({"x": {"places": "0 6000", "before": "-1 mm"}, "y": ok()}),
+        json!({"x": {"places": "0 6000", "past": "1e400"}, "y": ok()}),
+        json!({"x": {"places": "0 1000000*1"}, "y": ok()}),
+        json!({"x": ok(), "y": ok(), "z": {"places": "3000 0"}}),
+        json!({"x": ok(), "y": ok(), "origin": ["1e400", 0, 0]}),
+        json!({"x": ok(), "y": ok(), "color": [256, 0, 0]}),
+        json!({"x": ok(), "y": ok(), "bogus": 1}),
+    ] {
+        assert!(s.execute("frame.grid", &p).is_err(), "refuse {p}");
+        assert_eq!(s.doc.to_json(), before, "{p} changed the design");
+    }
+    // Nor does a beam attach to what is no grid or to a line that is not there.
+    axis_grid(&mut s, "0 6000", ok());
+    let before = s.doc.to_json();
+    for at in [json!({"grid": "Raster", "x": "9", "y": "A", "z": "+0"}), json!({"grid": "none", "x": "1", "y": "A", "z": "+0"})] {
+        let p = json!({"start_at": {"grid": at}, "end": [0, 0, 100], "profile": {"size": "IPE 200"}});
+        assert!(s.execute("frame.beam", &p).is_err(), "refuse {p}");
+        assert_eq!(s.doc.to_json(), before, "{p} changed the design");
+    }
+}
+
+/// #35163: a gap to a surface body of two faces meeting at a sharp corner trims the bar short of the face
+/// it meets, instead of failing in the kernel's split.
+#[test]
+fn a_gap_to_a_sheet_with_a_sharp_corner_trims_short_of_it() {
+    let mut s = Session::default();
+    let bar = members_3d(&mut s, "Bar", &[([0.0, 0.0, 0.0], [100.0, 0.0, 0.0])]);
+    run(&mut s, "sketch.create", json!({"plane": "XY", "name": "L"}));
+    run(&mut s, "sketch.line", json!({"points": [[200, -100], [200, 100], [300, 100]]}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "surface.extrude", json!({"sketch": "L", "distance": 100, "direction": "symmetric", "body_name": "Sheet", "curves": ["l1", "l2"]}));
+    run(&mut s, "frame.trim", json!({"members": bar, "to": {"body": "Sheet"}, "gap": 2}));
+    // The sheet is a surface with no volume, so read the bar from the measure by itself.
+    let m = run(&mut s, "inspect.measure", json!({}));
+    let bar = m["bodies"].as_array().unwrap().iter().find(|b| b["name"] == "Bar").unwrap();
+    let (end, volume) = (f(&bar["bbox"]["max"][0]), f(&bar["volume_mm3"]));
+    assert!((end - 198.0).abs() < 1e-3, "the bar ends at x = {end}");
+    assert!((volume - 2025.0 * 198.0).abs() < 1.0, "volume {volume}");
+}
+
+/// #35163: on a face at a slant the gap is off the face, as it is on a sheet of one flat face.
+#[test]
+fn a_gap_to_a_slanted_sheet_with_a_sharp_corner_is_off_the_face() {
+    let mut s = Session::default();
+    let bar = members_3d(&mut s, "Bar", &[([0.0, 0.0, 0.0], [100.0, 0.0, 0.0])]);
+    run(&mut s, "sketch.create", json!({"plane": "XY", "name": "L"}));
+    run(&mut s, "sketch.line", json!({"points": [[100, -100], [300, 100], [400, 100]]}));
+    run(&mut s, "sketch.finish", json!({}));
+    run(&mut s, "surface.extrude", json!({"sketch": "L", "distance": 100, "direction": "symmetric", "body_name": "Sheet", "curves": ["l1", "l2"]}));
+    run(&mut s, "frame.trim", json!({"members": bar, "to": {"body": "Sheet"}, "gap": 10}));
+    let m = run(&mut s, "inspect.measure", json!({}));
+    let bar = m["bodies"].as_array().unwrap().iter().find(|b| b["name"] == "Bar").unwrap();
+    let volume = f(&bar["volume_mm3"]);
+    assert!((volume - 2025.0 * (200.0 - 10.0 * std::f64::consts::SQRT_2)).abs() < 1.0, "volume {volume}");
 }
