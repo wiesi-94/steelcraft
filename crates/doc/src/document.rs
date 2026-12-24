@@ -7127,7 +7127,7 @@ define_default_feature_kinds!(
     Cope => ("Cope", "feature_name.Cope", Some("cmd.frame_cope")),
     MountingPlate => ("MountingPlate", "feature_name.MountingPlate", Some("cmd.frame.plate")),
     SteelBeam => ("SteelBeam", "feature_name.SteelBeam", Some("cmd.frame.beam")),
-    AxisGrid => ("AxisGrid", "feature_name.AxisGrid", Some("cmd.frame.grid")),
+    AxisGrid => ("AxisGrid", "feature_name.AxisGrid", None),
     Emboss => ("Emboss", "feature_name.Emboss", Some("cmd.solid_emboss")),
     Boss => ("Boss", "feature_name.Boss", Some("cmd.plastic_boss")),
     Lip => ("Lip", "feature_name.Lip", Some("cmd.plastic_lip")),

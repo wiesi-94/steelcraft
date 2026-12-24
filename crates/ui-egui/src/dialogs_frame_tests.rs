@@ -4254,7 +4254,7 @@ fn clicking_sketch_curves_lays_steel_beams_along_them() {
         h.frames(2);
         // The points of the beam that ends last are shown, whether it is one beam or two.
         let (shown, arc_end) = (h.at(&json!({"handle": "beam:end"})).unwrap(), h.at(&json!({"world": [90, 30, 0]})).unwrap());
-        assert!((shown[0] - arc_end[0]).hypot(shown[1] - arc_end[1]) < 1.0, "{shown:?} {arc_end:?}");
+        assert!(cad_geom::det::hypot(shown[0] - arc_end[0], shown[1] - arc_end[1]) < 1.0, "{shown:?} {arc_end:?}");
         h.step(&json!({"click": {"handle": "dialog:ok"}})).unwrap();
         h.settle();
         assert!(h.app.dialog.is_none(), "{:?}", h.app.dialog.as_ref().and_then(|d| d.error.clone()));
