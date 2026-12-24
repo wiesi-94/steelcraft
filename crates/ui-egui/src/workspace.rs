@@ -2110,8 +2110,8 @@ mod tests {
     fn contextual_tabs_follow_the_active_body_and_allow_other_tabs() {
         let mut h = crate::scenario::Harness::new();
         let mut fresh = TABS.to_vec();
-        fresh.extend(["SHEET METAL", "WELDMENTS", "STEELWORK"]);
-        assert_eq!(visible_tabs(&h.app), fresh, "the specialty tabs are reachable before any sheet body, member or beam exists");
+        fresh.extend(["SHEET METAL", "STEELWORK"]);
+        assert_eq!(visible_tabs(&h.app), fresh, "the specialty tabs but Weldments show before any sheet body or beam exists");
         h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();
         assert_eq!(h.app.ui.tab, "SKETCH");
         h.app.run("sketch.rectangle.two_point", json!({"p0":[0,0],"p1":[40,30]})).unwrap();
@@ -2169,7 +2169,7 @@ mod tests {
         assert_eq!(at("MODIFY"), at("CREATE").map(|i| i + 1));
     }
 
-    /// Weldments is there in a fresh document (a frame starts from a sketch of its lines), holds
+    /// Weldments, once shown, is there in a fresh document (a frame starts from a sketch of its lines), holds
     /// Frame Member, and selects itself while a member is the active body, as Sheet Metal does for
     /// a sheet body, but keeps the ordinary tab look.
     #[test]
@@ -2181,6 +2181,10 @@ mod tests {
         assert!(!panel_ids("MODEL", &specs).contains(&"frame.member"), "Frame Member's home is Weldments");
 
         let mut h = crate::scenario::Harness::new();
+        h.frames(2);
+        assert!(crate::scenario::handle_at("tab:WELDMENTS").is_none(), "hidden until it is shown");
+        set_tab_shown(&mut h.app, "WELDMENTS", true);
+        h.frames(2);
         h.step(&json!({"click":{"handle":"tab:WELDMENTS"}})).unwrap();
         h.frames(2);
         assert_eq!(h.app.ui.tab, "WELDMENTS");
@@ -2220,7 +2224,7 @@ mod tests {
         let specs = solidcraft_engine_app::command_specs();
         assert_eq!(panels("STEELWORK"), ["CREATE"]);
         let (create, n) = layout("STEELWORK", "CREATE", &specs).unwrap();
-        assert_eq!((create.iter().map(|c| c.id).collect::<Vec<_>>(), n), (vec!["frame.beam"], 1));
+        assert_eq!((create.iter().map(|c| c.id).collect::<Vec<_>>(), n), (vec!["frame.beam", "frame.grid"], 2));
 
         let mut h = crate::scenario::Harness::new();
         h.step(&json!({"click":{"handle":"tab:STEELWORK"}})).unwrap();
@@ -2237,20 +2241,20 @@ mod tests {
         assert!(!crate::toolbar::contextual_tab(&h.app, "STEELWORK"), "it keeps the ordinary tab look");
     }
 
-    /// Tabs show until the person hides them, from the same menu and Settings, down
+    /// Tabs but Weldments show until the person hides them, from the same menu and Settings, down
     /// to no tab at all; the plus stays, so they can come back (#5717).
     #[test]
     fn standard_tabs_show_until_hidden_and_every_tab_can_be_hidden() {
         let mut h = crate::scenario::Harness::new();
         h.frames(2);
-        assert!(h.app.preferences.hidden_toolbar_tabs.is_empty());
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS"]);
         assert_eq!(h.app.ui.tab, "MODEL");
 
         // Hide the selected tab from its own menu: it leaves the row and the next tab is selected.
         h.step(&json!({"click":{"handle":"tab:MODEL"},"button":"right"})).unwrap();
         h.call("ui.menuPick", json!({"item":"Model"}));
         h.frames(2);
-        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["MODEL"]);
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS", "MODEL"]);
         assert!(crate::scenario::handle_at("tab:MODEL").is_none());
         assert_eq!(h.app.ui.tab, "SURFACE", "the first tab still shown is selected");
 
@@ -2258,12 +2262,12 @@ mod tests {
         h.call("ui.prefs", json!({"open":"Layout"}));
         crate::prefs::reveal_preference(&mut h, "prefs:toolbar_tab:MODEL");
         h.step(&json!({"click":{"handle":"prefs:toolbar_tab:MODEL"}})).unwrap();
-        assert!(h.app.preferences.hidden_toolbar_tabs.is_empty());
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS"]);
         crate::prefs::reveal_preference(&mut h, "prefs:toolbar_tab:VIEW");
         h.step(&json!({"click":{"handle":"prefs:toolbar_tab:VIEW"}})).unwrap();
-        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["VIEW"]);
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS", "VIEW"]);
         h.call("ui.prefs", json!({"button":"defaults"}));
-        assert!(h.app.preferences.hidden_toolbar_tabs.is_empty(), "the Interface page's defaults show every standard tab");
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS"], "the Interface page's defaults show every other tab");
         h.call("ui.prefs", json!({"button":"ok"}));
 
         // The control channel checks the list, and it is kept with the preferences.
@@ -2327,19 +2331,24 @@ mod tests {
     fn specialty_tabs_show_by_default_and_stay_hidden_for_features() {
         let mut h = crate::scenario::Harness::new();
         h.frames(2);
-        assert_eq!(visible_tabs(&h.app), choosable_tabs().collect::<Vec<_>>());
+        let usual: Vec<_> = choosable_tabs().filter(|t| *t != "WELDMENTS").collect();
+        assert_eq!(visible_tabs(&h.app), usual);
         h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
         let rows: Vec<_> = crate::toolbar_custom::toolbar_items(&h.app).into_iter().filter(|i| i.id == "ui.toolbarTab").collect();
         assert_eq!(
             rows.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(),
             ["Model", "Surface", "Assemble", "Insert", "Inspect", "Annotate", "Manage", "View", "Sheet Metal", "Weldments", "Steelwork"]
         );
-        assert!(rows.iter().all(|i| i.shortcut == "current"), "all existing tabs stay on by default");
+        assert!(rows.iter().all(|i| (i.shortcut == "current") == (i.label != "Weldments")), "every tab but Weldments is on by default");
         h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
         assert!(h.app.viewport.context_menu.is_none(), "a second click closes the menu");
         h.step(&json!({"key":"S"})).unwrap();
         assert!(h.app.ui.palette_open, "the plus leaves single-key shortcuts available");
         h.step(&json!({"key":"Escape"})).unwrap();
+        h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
+        h.call("ui.menuPick", json!({"item":"Weldments"}));
+        h.frames(2);
+        assert!(h.app.preferences.hidden_toolbar_tabs.is_empty(), "the plus brings Weldments back");
         h.step(&json!({"click":{"handle":"ribbon:add_tab"}})).unwrap();
         h.call("ui.menuPick", json!({"item":"Sheet Metal"}));
         h.frames(2);
@@ -2400,8 +2409,8 @@ mod tests {
         h.call("ui.prefs", json!({"open":"Layout"}));
         h.call("ui.prefs", json!({"button":"defaults"}));
         h.call("ui.prefs", json!({"button":"ok"}));
-        assert!(h.app.preferences.hidden_toolbar_tabs.is_empty());
-        assert_eq!(visible_tabs(&h.app), choosable_tabs().collect::<Vec<_>>(), "defaults restore Sheet Metal and Weldments too");
+        assert_eq!(h.app.preferences.hidden_toolbar_tabs, ["WELDMENTS"]);
+        assert_eq!(visible_tabs(&h.app), usual, "defaults restore Sheet Metal too");
     }
 
     /// Parameters and Configurations are on the design tabs they were on before the redesign, and a
