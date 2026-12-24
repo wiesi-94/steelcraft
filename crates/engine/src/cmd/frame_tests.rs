@@ -13443,14 +13443,14 @@ fn an_edited_steel_beam_keeps_what_was_set_and_is_read_back_from_its_file() {
     let b = bodies(&mut s).pop().unwrap();
     assert_eq!(b.0, "RIEGEL");
     assert!(near3(b.2, [-37.5, 0., -200.]) && near3(b.3, [37.5, 1500., 0.]), "{b:?}");
-    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json().unwrap()).unwrap();
+    let doc = solidcraft_doc::Document::from_json(&s.doc.to_json()).unwrap();
     assert_eq!(doc.feature(id).unwrap().kind, s.doc.feature(id).unwrap().kind);
 }
 
 #[test]
 fn steel_beams_that_cannot_be_built_are_refused_and_change_nothing() {
     let mut s = Session::default();
-    let before = s.doc.to_json().unwrap();
+    let before = s.doc.to_json();
     for more in [
         json!({"end": [0, 0, 0]}),
         json!({"end": ["1e400", 0, 0]}),
@@ -13468,6 +13468,6 @@ fn steel_beams_that_cannot_be_built_are_refused_and_change_nothing() {
         let mut p = json!({"start": [0, 0, 0], "end": [2000, 0, 0], "profile": {"size": "IPE 200"}});
         p.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         assert!(s.execute("frame.beam", &p).is_err(), "refuse {more}");
-        assert_eq!(s.doc.to_json().unwrap(), before, "{more} changed the design");
+        assert_eq!(s.doc.to_json(), before, "{more} changed the design");
     }
 }
