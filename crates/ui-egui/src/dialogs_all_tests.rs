@@ -801,6 +801,11 @@ fn representative(h: &Harness, command: &str) -> Dialog {
     if let Kind::PathPlane { sketch, .. } = &mut d.kind {
         *sketch = Some(s.world_state().unwrap().sketches.last().unwrap().feature);
     }
+    if let Kind::SteelBeam(beam) = &mut d.kind {
+        // Its two points are clicked in the view.
+        beam.set_point(&h.app, 1, Vec3::new(1000.0, 0.0, 0.0));
+        beam.placed = 2;
+    }
     if let Kind::Mirror = &d.kind {
         d.extra.insert("combine".into(), json!(false));
     }

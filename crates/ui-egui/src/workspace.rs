@@ -2161,10 +2161,7 @@ mod tests {
         let specs = solidcraft_engine_app::command_specs();
         assert_eq!(panels("WELDMENTS"), ["SKETCH", "CREATE", "MODIFY", "CONFIGURE"]);
         let (create, n) = layout("WELDMENTS", "CREATE", &specs).unwrap();
-        assert_eq!(
-            create.iter().take(n).map(|c| c.id).collect::<Vec<_>>(),
-            ["frame.beam", "frame.member", "weld.create", "frame.end_cap", "frame.plate"]
-        );
+        assert_eq!(create.iter().take(n).map(|c| c.id).collect::<Vec<_>>(), ["frame.member", "weld.create", "frame.end_cap", "frame.plate"]);
         assert!(!panel_ids("MODEL", &specs).contains(&"frame.member"), "Frame Member's home is Weldments");
 
         let mut h = crate::scenario::Harness::new();
